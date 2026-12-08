@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+});
+
+const SITE_TITLE =
+  "SECOND® — Marketplace Barang Second Terkurasi dengan Escrow & Nego";
+const SITE_DESCRIPTION =
+  "Marketplace barang second lintas kategori dengan kurasi real-time, pencarian pintar, chat nego langsung, dan transaksi aman.";
+
+export const metadata: Metadata = {
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: "id_ID",
+    siteName: "SECOND®",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="id" className={inter.variable}>
+      <body className="font-sans antialiased selection:bg-[#d9432b] selection:text-white">
+        {children}
+      </body>
+    </html>
+  );
+}

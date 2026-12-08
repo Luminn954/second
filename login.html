@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Masuk &amp; Daftar — SECOND®</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='14' fill='%23111214'/%3E%3Cpath d='M32 10L54 50H10L32 10Z' stroke='%23FFFFFF' stroke-width='4.2' stroke-linejoin='round'/%3E%3Cpath d='M32 26.5L41.5 43.5H22.5L32 26.5Z' fill='%23D9432B'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            display: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #040508;
+      color: #ffffff;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: #d9432b; color: #ffffff; }
+
+    .editorial-grain {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    @keyframes viewEnter {
+      0% { opacity: 0; transform: translate3d(0, 14px, 0); filter: blur(5px); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+    }
+    .animate-viewEnter { animation: viewEnter 0.38s ease-out both; }
+
+    @keyframes maskLineUp {
+      0% { opacity: 0; transform: translate3d(0, 105%, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .animate-maskLine { animation: maskLineUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .animate-maskLineDelay { animation: maskLineUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both; }
+
+    @keyframes marqueeScroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+    .animate-marquee {
+      display: flex;
+      width: max-content;
+      animation: marqueeScroll 24s linear infinite;
+      will-change: transform;
+    }
+    .animate-marquee:hover { animation-play-state: paused; }
+
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    .animate-shimmer { animation: shimmerSweep 3.2s infinite; }
+
+    .btn-sheen { position: relative; overflow: hidden; }
+    .btn-sheen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%);
+      transform: translateX(-160%) skewX(-18deg);
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .btn-sheen:hover::after { transform: translateX(310%) skewX(-18deg); }
+
+    /* 5-Column Architectural Shutter Transition */
+    .shutter-col {
+      transform: translate3d(0, 104%, 0);
+      transition: transform 580ms cubic-bezier(0.77, 0, 0.175, 1);
+      will-change: transform;
+    }
+    #page-shutter[data-phase="closed"] .shutter-col {
+      transition: none;
+      transform: translate3d(0, 0%, 0);
+    }
+    #page-shutter[data-phase="revealing"] .shutter-col {
+      transform: translate3d(0, -104%, 0);
+      transition: transform 640ms cubic-bezier(0.77, 0, 0.175, 1);
+    }
+    #page-shutter[data-phase="closing"] .shutter-col {
+      transform: translate3d(0, 0%, 0);
+    }
+    #page-shutter .shutter-word {
+      transform: translate3d(0, 115%, 0);
+      opacity: 0;
+      transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 360ms ease 180ms;
+    }
+    #page-shutter[data-phase="closed"] .shutter-word {
+      transition: none;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    #page-shutter[data-phase="revealing"] .shutter-word {
+      transform: translate3d(0, -120%, 0);
+      opacity: 0;
+      transition: transform 440ms cubic-bezier(0.77, 0, 0.175, 1), opacity 300ms ease;
+    }
+    #page-shutter[data-phase="closing"] .shutter-word {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Continuous 5-Column Architectural Shutter Transition -->
+  <div id="page-shutter" data-phase="closed" aria-hidden="true" class="fixed inset-0 z-[130] overflow-hidden select-none pointer-events-auto">
+    <div class="grid grid-cols-5 w-full h-full">
+      <div class="shutter-col relative h-full w-full bg-[#07080a] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-45" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(7,8,10,0) 45%,rgba(255,75,47,0.06) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07080a] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-45" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(7,8,10,0) 45%,rgba(255,75,47,0.06) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07080a] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-45" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(7,8,10,0) 45%,rgba(255,75,47,0.06) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07080a] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-45" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(7,8,10,0) 45%,rgba(255,75,47,0.06) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07080a]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-45" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(7,8,10,0) 45%,rgba(255,75,47,0.06) 100%)"></div></div>
+    </div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+      <div class="overflow-hidden py-2">
+        <span class="shutter-word block font-display font-semibold tracking-[-0.04em] text-[36px] sm:text-[54px] text-white/90">SECOND®</span>
+      </div>
+    </div>
+  </div>
+
+  <main class="relative min-h-screen w-full bg-[#040508] text-white overflow-hidden flex flex-col justify-between">
+    <!-- Editorial Grain + Architectural Grid + Pointer Reactive Ember Glow -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 editorial-grain opacity-[0.45]"></div>
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 opacity-[0.16]" style="background-image:linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px); background-size:72px 72px; mask-image:radial-gradient(ellipse 78% 72% at 50% 48%, black 22%, transparent 92%); -webkit-mask-image:radial-gradient(ellipse 78% 72% at 50% 48%, black 22%, transparent 92%);"></div>
+    <div id="ambient-glow" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0" style="background: radial-gradient(620px circle at 32% 48%, rgba(217,67,43,0.14) 0%, rgba(255,75,47,0.04) 42%, transparent 74%), radial-gradient(ellipse 52% 42% at 24% 55%, rgba(217,67,43,0.1) 0%, transparent 70%), radial-gradient(ellipse 54% 38% at 78% 32%, rgba(230,228,226,0.05) 0%, transparent 68%);"></div>
+
+    <!-- Top Architectural Header Bar -->
+    <header id="login-top" class="relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-10 pt-6 flex items-center justify-between opacity-0 -translate-y-3 transition-all duration-700">
+      <button type="button" data-home-nav="./index.html" class="inline-flex items-center gap-2.5 group text-white/95 hover:text-white transition-colors cursor-pointer">
+        <svg width="22" height="22" viewBox="0 0 28 28" fill="none" class="transition-transform duration-500 group-hover:rotate-12">
+          <path d="M14 3.2L25.2 23.2H2.8L14 3.2Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+          <path d="M14 11.4L18.6 19.8H9.4L14 11.4Z" fill="#d9432b" />
+        </svg>
+        <span class="font-display font-bold tracking-[-0.02em] text-[15px] sm:text-base">SECOND<sup class="text-[9px] ml-0.5 font-normal">®</sup></span>
+      </button>
+
+      <div class="flex items-center gap-3 sm:gap-4">
+        <span class="hidden sm:inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#ff4b2f] animate-pulse"></span>
+          WIB → <span id="login-wib">--:--</span>
+        </span>
+        <button type="button" data-home-nav="./index.html" class="inline-flex items-center gap-2 px-4 h-9 rounded-full border border-white/20 hover:border-white bg-white/[0.04] hover:bg-white/[0.1] font-mono text-[10px] tracking-[0.1em] uppercase text-white/85 transition-all cursor-pointer active:scale-95">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i>
+          <span>BERANDA</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Editorial Stage -->
+    <div class="relative z-10 flex-1 w-full max-w-[1160px] mx-auto px-5 sm:px-10 py-6 grid grid-cols-1 lg:grid-cols-[1.04fr_0.96fr] items-center gap-10 lg:gap-14">
+      <!-- LEFT COLUMN — Editorial Headline + 3D Orbiting Sculpture + Marquee -->
+      <div id="sculpture-col" class="flex flex-col items-center lg:items-start justify-center opacity-0 scale-95 translate-y-4 transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]">
+        <div class="w-full max-w-[460px] text-center lg:text-left space-y-3 mb-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] font-mono text-[9.5px] tracking-[0.14em] uppercase text-white/65">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#d9432b] animate-pulse"></span>
+            <span>EKOSISTEM C2C TERKURASI</span>
+          </div>
+          <div class="space-y-0.5">
+            <div class="overflow-hidden">
+              <h2 class="font-display text-[30px] sm:text-[38px] font-medium tracking-[-0.04em] leading-[1.06] text-white animate-maskLine">Barang lama,</h2>
+            </div>
+            <div class="overflow-hidden">
+              <p class="font-display text-[30px] sm:text-[38px] font-medium tracking-[-0.04em] leading-[1.06] text-white/45 animate-maskLineDelay">cerita baru.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative flex flex-col items-center justify-center w-full max-w-[420px] mx-auto lg:mx-0 select-none">
+          <canvas id="tri-canvas" title="Klik untuk mempercepat orbit segitiga 3D" class="block cursor-pointer"></canvas>
+        </div>
+
+        <div class="w-full max-w-[460px] border-y border-white/[0.08] py-2.5 overflow-hidden select-none">
+          <div class="animate-marquee items-center gap-6 font-mono text-[10px] tracking-[0.16em] uppercase text-white/55">
+            <span>ESCROW REKBER</span><span class="text-white/25">×</span>
+            <span class="text-[#ff4b2f]/90">PRE-MODERASI KURATOR</span><span class="text-white/25">×</span>
+            <span>CHAT NEGO 2-ARAH</span><span class="text-white/25">×</span>
+            <span class="text-[#ff4b2f]/90">J&amp;T &amp; KURIR + PAJAK 10RB</span><span class="text-white/25">×</span>
+            <span>PELACAKAN PENJUAL → PEMBELI</span><span class="text-white/25">×</span>
+            <span>ESCROW REKBER</span><span class="text-white/25">×</span>
+            <span class="text-[#ff4b2f]/90">PRE-MODERASI KURATOR</span><span class="text-white/25">×</span>
+            <span>CHAT NEGO 2-ARAH</span><span class="text-white/25">×</span>
+            <span class="text-[#ff4b2f]/90">J&amp;T &amp; KURIR + PAJAK 10RB</span><span class="text-white/25">×</span>
+            <span>PELACAKAN PENJUAL → PEMBELI</span><span class="text-white/25">×</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN — Dashboard-Inspired Obsidian Glass Auth Card -->
+      <div id="auth-col" class="w-full max-w-[432px] mx-auto opacity-0 translate-y-6 blur-[4px] transition-all duration-[850ms] delay-100 ease-[cubic-bezier(0.22,1,0.36,1)]">
+        <div class="relative rounded-3xl bg-[#111317]/92 backdrop-blur-2xl border border-white/[0.1] shadow-[0_32px_90px_rgba(0,0,0,0.75),0_0_60px_rgba(217,67,43,0.08)] p-6 sm:p-8 overflow-hidden">
+          <div aria-hidden="true" class="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] bg-white/[0.06] overflow-hidden">
+            <span class="block w-1/2 h-full bg-gradient-to-r from-transparent via-[#ff4b2f] to-transparent animate-shimmer"></span>
+          </div>
+          <span aria-hidden="true" class="pointer-events-none absolute top-3.5 left-3.5 w-2.5 h-2.5 border-t border-l border-white/20"></span>
+          <span aria-hidden="true" class="pointer-events-none absolute top-3.5 right-3.5 w-2.5 h-2.5 border-t border-r border-white/20"></span>
+          <span aria-hidden="true" class="pointer-events-none absolute bottom-3.5 left-3.5 w-2.5 h-2.5 border-b border-l border-white/20"></span>
+          <span aria-hidden="true" class="pointer-events-none absolute bottom-3.5 right-3.5 w-2.5 h-2.5 border-b border-r border-white/20"></span>
+
+          <div class="flex items-center justify-between pb-5 mb-6 border-b border-white/[0.08]">
+            <span class="inline-flex items-center gap-2 font-mono text-[9.5px] tracking-[0.14em] uppercase text-[#ff6b52]">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#d9432b] animate-pulse"></span> PORTAL PENGGUNA
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full border border-white/[0.1] bg-white/[0.04] font-mono text-[9px] tracking-[0.12em] uppercase text-white/55">C2C ESCROW</span>
+          </div>
+
+          <div id="auth-card-body"></div>
+
+          <div class="mt-6 pt-4 border-t border-white/[0.08] flex items-center justify-between font-mono text-[9px] tracking-[0.12em] uppercase text-white/35">
+            <span>SECOND® ESCROW</span>
+            <span>PEMBELI &amp; PENJUAL</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer id="login-foot" class="relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-10 pb-5 flex flex-wrap items-center justify-between gap-2 font-mono text-[9.5px] tracking-[0.12em] uppercase text-white/30 opacity-0 transition-opacity duration-700 delay-200">
+      <span>©SECOND® 2026 • PORTAL USER</span>
+      <span>REKENING BERSAMA • TERVERIFIKASI</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      function updateWib() {
+        try {
+          const s = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+          document.getElementById("login-wib").textContent = s.replace(".", ":");
+        } catch {}
+      }
+      updateWib(); setInterval(updateWib, 15000);
+
+      const glowLayer = document.getElementById("ambient-glow");
+      window.addEventListener("pointermove", (e) => {
+        if (!glowLayer) return;
+        const x = Math.round((e.clientX / Math.max(1, window.innerWidth)) * 100);
+        const y = Math.round((e.clientY / Math.max(1, window.innerHeight)) * 100);
+        glowLayer.style.background = `radial-gradient(620px circle at ${x}% ${y}%, rgba(217,67,43,0.14) 0%, rgba(255,75,47,0.04) 42%, transparent 74%), radial-gradient(ellipse 52% 42% at 24% 55%, rgba(217,67,43,0.1) 0%, transparent 70%), radial-gradient(ellipse 54% 38% at 78% 32%, rgba(230,228,226,0.05) 0%, transparent 68%)`;
+      }, { passive: true });
+
+      /* ---------------- CONTINUOUS 5-COLUMN SHUTTER UNVEIL ---------------- */
+      const shutterEl = document.getElementById("page-shutter");
+      let fromLanding = false;
+      try {
+        fromLanding = sessionStorage.getItem("bekas_transition") === "to-login";
+        sessionStorage.removeItem("bekas_transition");
+      } catch {}
+
+      function revealContent() {
+        document.getElementById("login-top").classList.remove("opacity-0", "-translate-y-3");
+        document.getElementById("sculpture-col").classList.remove("opacity-0", "scale-95", "translate-y-4");
+        document.getElementById("auth-col").classList.remove("opacity-0", "translate-y-6", "blur-[4px]");
+        document.getElementById("login-foot").classList.remove("opacity-0");
+      }
+
+      if (fromLanding) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            shutterEl.setAttribute("data-phase", "revealing");
+            setTimeout(revealContent, 140);
+          });
+        });
+        setTimeout(() => {
+          shutterEl.classList.add("hidden");
+          shutterEl.setAttribute("data-phase", "idle");
+        }, 840);
+      } else {
+        shutterEl.classList.add("hidden");
+        shutterEl.setAttribute("data-phase", "idle");
+        requestAnimationFrame(() => setTimeout(revealContent, 40));
+      }
+
+      function goPage(url, transitionKey) {
+        try { sessionStorage.setItem("bekas_transition", transitionKey || "to-home"); } catch {}
+        shutterEl.querySelectorAll(".shutter-edge").forEach((e) => { e.classList.remove("bottom-0"); e.classList.add("top-0"); });
+        shutterEl.setAttribute("data-phase", "idle");
+        shutterEl.classList.remove("hidden");
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            shutterEl.setAttribute("data-phase", "closing");
+          });
+        });
+        setTimeout(() => { window.location.href = url; }, 680);
+      }
+
+      function goHome(url) {
+        try { sessionStorage.setItem("bekas_home_reveal", "1"); } catch {}
+        goPage(url, "to-home");
+      }
+
+      document.querySelectorAll("[data-home-nav]").forEach((btn) => {
+        btn.addEventListener("click", () => goHome(btn.getAttribute("data-home-nav")));
+      });
+
+      /* ---------------- RIGID ORBITING TRIANGLE (EMBER + OBSIDIAN CHROME) ---------------- */
+      let glowActive = false;
+      (function initTriCylinder() {
+        const canvas = document.getElementById("tri-canvas");
+        const ctx = canvas.getContext("2d");
+        let size = 400, dpr = Math.min(devicePixelRatio || 1, 2);
+        function resize() {
+          const w = canvas.parentElement ? canvas.parentElement.clientWidth : 400;
+          size = Math.max(270, Math.min(410, w));
+          dpr = Math.min(devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(size * dpr);
+          canvas.height = Math.floor(size * dpr);
+          canvas.style.width = size + "px";
+          canvas.style.height = size + "px";
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener("resize", resize);
+
+        const ptr = { tx: 0, ty: 0, x: 0, y: 0, hovering: false };
+        let spinBoost = 0;
+        window.addEventListener("pointermove", (e) => {
+          ptr.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+          ptr.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+        }, { passive: true });
+        canvas.addEventListener("pointerenter", () => { ptr.hovering = true; });
+        canvas.addEventListener("pointerleave", () => { ptr.hovering = false; });
+        canvas.addEventListener("click", () => { spinBoost = Math.min(4.2, spinBoost + 2.4); });
+
+        function rot3D(v, rx, ry, rz) {
+          const cz = Math.cos(rz), sz = Math.sin(rz);
+          const x1 = v.x * cz - v.y * sz, y1 = v.x * sz + v.y * cz, z1 = v.z;
+          const cy = Math.cos(ry), sy = Math.sin(ry);
+          const x2 = x1 * cy + z1 * sy, y2 = y1, z2 = -x1 * sy + z1 * cy;
+          const cx = Math.cos(rx), sx = Math.sin(rx);
+          return { x: x2, y: y2 * cx - z2 * sx, z: y2 * sx + z2 * cx };
+        }
+        function proj(v, cx, cy, fov) {
+          const sc = fov / (fov + v.z + 240);
+          return { x: cx + v.x * sc, y: cy + v.y * sc, sc, z: v.z };
+        }
+
+        function drawSpinningSphere(sx, sy, r, sphereYaw, spherePitch, sphereRoll, depthB, mix) {
+          ctx.save();
+          ctx.translate(sx, sy + r * 0.5);
+          ctx.scale(1, 0.55);
+          const shadow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.65);
+          shadow.addColorStop(0, "rgba(0,0,0,0.72)");
+          shadow.addColorStop(0.5, "rgba(0,0,0,0.28)");
+          shadow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = shadow;
+          ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.clip();
+          const lightX = sx - r * 0.32 + Math.cos(sphereYaw * 0.5) * r * 0.08;
+          const lightY = sy - r * 0.34 + Math.sin(spherePitch * 0.5) * r * 0.06;
+          const bright = Math.round(236 + depthB * 18);
+          const mid = Math.round(166 + depthB * 24);
+          const gradient = ctx.createRadialGradient(lightX, lightY, r * 0.06, sx, sy, r * 1.05);
+          gradient.addColorStop(0, mix > 0.15 ? "#fff4f1" : `rgb(${bright},${bright - 2},${bright - 4})`);
+          gradient.addColorStop(0.52, mix > 0.15 ? "#d8a89f" : `rgb(${mid},${mid - 2},${mid - 4})`);
+          gradient.addColorStop(0.86, "#3a3c42");
+          gradient.addColorStop(1, "#18191d");
+          ctx.fillStyle = gradient;
+          ctx.fillRect(sx - r - 2, sy - r - 2, r * 2 + 4, r * 2 + 4);
+
+          function mapPt(ux, uy, uz) {
+            const p = rot3D({ x: ux, y: uy, z: uz }, spherePitch, sphereYaw, sphereRoll);
+            return { x: sx + p.x * r, y: sy + p.y * r, z: p.z };
+          }
+
+          for (let m = 0; m < 4; m++) {
+            const phi = (m * Math.PI) / 4;
+            ctx.beginPath();
+            let started = false;
+            for (let s = 0; s <= 28; s++) {
+              const theta = -Math.PI / 2 + (s / 28) * Math.PI;
+              const cosT = Math.cos(theta);
+              const pt = mapPt(cosT * Math.cos(phi), Math.sin(theta), cosT * Math.sin(phi));
+              if (pt.z >= -0.05) {
+                if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+                else ctx.lineTo(pt.x, pt.y);
+              } else started = false;
+            }
+            ctx.strokeStyle = m === 0 ? `rgba(217,67,43,${0.46 + mix * 0.44})` : `rgba(17,18,20,${0.26 + depthB * 0.14})`;
+            ctx.lineWidth = m === 0 ? 1.5 : 1.05;
+            ctx.stroke();
+          }
+
+          [-0.58, 0, 0.58].forEach((lat) => {
+            const y0 = Math.sin(lat), rad0 = Math.cos(lat);
+            ctx.beginPath();
+            let started = false;
+            for (let s = 0; s <= 36; s++) {
+              const a = (s / 36) * Math.PI * 2;
+              const pt = mapPt(rad0 * Math.cos(a), y0, rad0 * Math.sin(a));
+              if (pt.z >= -0.05) {
+                if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+                else ctx.lineTo(pt.x, pt.y);
+              } else started = false;
+            }
+            const isEq = lat === 0;
+            ctx.strokeStyle = isEq ? `rgba(255,75,47,${0.52 + mix * 0.42})` : `rgba(17,18,20,${0.24 + depthB * 0.12})`;
+            ctx.lineWidth = isEq ? 1.6 : 1.0;
+            ctx.stroke();
+          });
+
+          [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((a, idx) => {
+            const pt = mapPt(Math.cos(a), 0, Math.sin(a));
+            if (pt.z > 0.08) {
+              const dotR = Math.max(1.4, r * 0.095 * (0.65 + pt.z * 0.45));
+              ctx.beginPath(); ctx.arc(pt.x, pt.y, dotR, 0, Math.PI * 2);
+              ctx.fillStyle = idx % 2 === 0 ? `rgba(255,75,47,${0.76 + pt.z * 0.24})` : `rgba(255,255,255,${0.7 + pt.z * 0.3})`;
+              ctx.fill();
+            }
+          });
+
+          const rim = ctx.createRadialGradient(sx, sy, r * 0.65, sx, sy, r);
+          rim.addColorStop(0, "rgba(255,255,255,0)");
+          rim.addColorStop(1, mix > 0.1 ? "rgba(255,75,47,0.38)" : "rgba(255,255,255,0.22)");
+          ctx.fillStyle = rim;
+          ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+          ctx.restore();
+
+          ctx.save();
+          ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.strokeStyle = mix > 0.08 ? `rgba(255,75,47,${0.38 + mix * 0.46})` : `rgba(255,255,255,${0.24 + depthB * 0.14})`;
+          ctx.lineWidth = 1.15; ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawRigidArm(x1, y1, x2, y2, averageDepth, width, glow) {
+          const depth = Math.max(0.5, Math.min(1, 0.72 - averageDepth / 320));
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineWidth = width;
+          const body = ctx.createLinearGradient(x1, y1, x2, y2);
+          body.addColorStop(0, `rgba(218,216,214,${0.58 * depth})`);
+          body.addColorStop(0.42, `rgba(98,92,90,${0.48 * depth})`);
+          body.addColorStop(0.82, `rgba(42,40,42,${0.36 * depth})`);
+          body.addColorStop(1, "rgba(18,18,20,0.18)");
+          ctx.strokeStyle = body;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+          ctx.lineWidth = Math.max(1, width * 0.045);
+          ctx.strokeStyle = `rgba(255,218,208,${0.14 + glow * 0.22})`;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          ctx.restore();
+        }
+
+        let t = 0, triangleOrbit = 0, glowAmt = 0, last = performance.now();
+        function frame(now) {
+          const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+          ptr.x += (ptr.tx - ptr.x) * 0.07; ptr.y += (ptr.ty - ptr.y) * 0.07;
+          spinBoost *= Math.pow(0.24, dt);
+          const act = glowActive || ptr.hovering || spinBoost > 0.15;
+          glowAmt += ((act ? 1 : 0) - glowAmt) * 0.07;
+          triangleOrbit += dt * (1.05 + glowAmt * 0.14 + spinBoost * 1.25);
+
+          ctx.clearRect(0, 0, size, size);
+          const cx = size * 0.5 + ptr.x * 4;
+          const cy = size * 0.5 + ptr.y * 4 + Math.sin(t * 1.3) * 2.5;
+          const fov = 820;
+
+          const auraR = size * 0.46;
+          const aura = ctx.createRadialGradient(cx, cy, 16, cx, cy, auraR);
+          aura.addColorStop(0, `rgba(217,67,43,${0.15 + glowAmt * 0.16})`);
+          aura.addColorStop(0.5, `rgba(255,75,47,${0.05 + glowAmt * 0.08})`);
+          aura.addColorStop(1, "rgba(4,5,8,0)");
+          ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, auraR, 0, Math.PI * 2); ctx.fill();
+
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx, cy, size * 0.39, triangleOrbit * 0.35, triangleOrbit * 0.35 + Math.PI * 1.35);
+          ctx.strokeStyle = `rgba(255,255,255,${0.09 + glowAmt * 0.08})`;
+          ctx.lineWidth = 1; ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cy, size * 0.39, triangleOrbit * 0.35 + Math.PI * 1.5, triangleOrbit * 0.35 + Math.PI * 1.85);
+          ctx.strokeStyle = `rgba(255,75,47,${0.34 + glowAmt * 0.32})`;
+          ctx.lineWidth = 1.35; ctx.stroke();
+          ctx.restore();
+
+          const rx = Math.sin(t * 0.35) * 0.08 - ptr.y * 0.1;
+          const ry = Math.cos(t * 0.29) * 0.1 + ptr.x * 0.1;
+          const triRadius = size * 0.285;
+          const ballRadius = size * 0.076;
+
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx, cy, triRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,75,47,${0.18 + glowAmt * 0.18})`;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 9]);
+          ctx.lineDashOffset = -triangleOrbit * 18;
+          ctx.stroke();
+          ctx.restore();
+
+          const localVertices = [0, 1, 2].map((index) => {
+            const angle = triangleOrbit + (index * Math.PI * 2) / 3;
+            return { x: Math.cos(angle) * triRadius, y: Math.sin(angle) * triRadius, z: 0 };
+          });
+          const rotatedVertices = localVertices.map((vertex) => rot3D(vertex, rx, ry, 0));
+          const projectedVertices = rotatedVertices.map((vertex) => proj(vertex, cx, cy, fov));
+          const arms = [[0, 1], [1, 2], [2, 0]]
+            .map(([from, to]) => ({ from, to, depth: (rotatedVertices[from].z + rotatedVertices[to].z) / 2 }))
+            .sort((a, b) => b.depth - a.depth);
+
+          arms.forEach(({ from, to, depth }) => {
+            drawRigidArm(projectedVertices[from].x, projectedVertices[from].y, projectedVertices[to].x, projectedVertices[to].y, depth, size * 0.072, glowAmt);
+          });
+
+          const spheres = projectedVertices.map((p, index) => ({ p, z: rotatedVertices[index].z, index })).sort((a, b) => b.z - a.z);
+          spheres.forEach(({ p, index }) => {
+            const depthB = Math.max(0.24, Math.min(1, 0.72 - p.z / 260));
+            const sYaw = t * 1.9 + triangleOrbit * 0.65 + index * 1.1;
+            const sPitch = 0.34 + Math.sin(t * 0.95 + index * 1.4) * 0.28;
+            const sRoll = t * 0.8 + index * 0.6;
+            drawSpinningSphere(p.x, p.y, ballRadius * p.sc, sYaw, sPitch, sRoll, depthB, glowAmt);
+          });
+
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+
+      /* ---------------- FROSTED OBSIDIAN AUTH STATE ---------------- */
+      const state = {
+        tab: "login", view: "form",
+        name: "", city: "Jakarta Selatan", username: "", password: "", confirm: "",
+        showPass: false, remain: true, err: "", user: null,
+        authReason: (() => {
+          try {
+            const v = new URLSearchParams(window.location.search).get("next") || sessionStorage.getItem("bekas_post_login_intent");
+            return v === "sell" || v === "dashboard" || v === "cart" ? v : null;
+          } catch { return null; }
+        })(),
+      };
+      const bodyEl = document.getElementById("auth-card-body");
+
+      function cleanUser(v) {
+        return v.toLowerCase().replace(/^@+/, "").replace(/[^a-z0-9._]/g, "");
+      }
+      function strength(pw) {
+        let s = 0;
+        if (pw.length >= 6) s++;
+        if (pw.length >= 10) s++;
+        if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) s++;
+        if (/[^A-Za-z0-9]/.test(pw)) s++;
+        return s;
+      }
+      function saveSession(u) {
+        try {
+          localStorage.setItem("bekas_user_session", JSON.stringify({
+            ...u, identifier: "@" + u.username, role: "user", remember: state.remain, signedInAt: new Date().toISOString(),
+          }));
+          sessionStorage.removeItem("bekas_post_login_intent");
+        } catch {}
+        state.user = u;
+        state.view = "success";
+        glowActive = true;
+        render();
+      }
+
+      function render() {
+        if (state.view === "success" && state.user) {
+          bodyEl.innerHTML = `
+            <div class="space-y-6 text-center animate-viewEnter">
+              <div class="w-14 h-14 rounded-full bg-[#d9432b]/18 border border-[#ff4b2f]/45 text-[#ff6b52] flex items-center justify-center mx-auto shadow-[0_0_28px_rgba(217,67,43,0.3)]"><i data-lucide="check-circle-2" class="w-7 h-7"></i></div>
+              <div>
+                <p class="font-mono text-[10px] tracking-[0.16em] uppercase text-emerald-400">SESI AKTIF • TERHUBUNG</p>
+                <h1 class="text-[28px] font-medium tracking-[-0.03em] text-white mt-2">Halo, ${state.user.name}</h1>
+                <p class="mt-2 text-[13px] text-white/55">Masuk sebagai <span class="font-mono text-white/90">@${state.user.username}</span> • ${state.user.city}</p>
+              </div>
+              <div class="rounded-2xl bg-[#090b0f] border border-white/[0.08] px-4 py-3 flex items-center justify-between text-[11.5px] text-white/65">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#ff4b2f]"></i>${state.user.city}</span>
+                <span class="font-mono text-[9.5px] tracking-[0.1em] uppercase text-emerald-400">AKUN TERVERIFIKASI</span>
+              </div>
+              <div class="space-y-2.5 pt-1">
+                ${state.authReason === "sell" ? `
+                  <button type="button" id="go-sell" class="btn-sheen w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13.5px] font-medium shadow-[0_12px_30px_rgba(217,67,43,0.34)] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"><span>Pasang Iklan Sekarang</span><span>→</span></button>
+                  <button type="button" id="go-dashboard" class="w-full h-10 rounded-full bg-white/[0.05] border border-white/10 hover:border-white/30 text-white/85 hover:text-white text-[12.5px] transition-colors cursor-pointer">Buka Dashboard</button>
+                  <button type="button" id="go-catalog" class="w-full h-10 rounded-full bg-transparent border border-white/[0.08] hover:border-white/25 text-white/70 hover:text-white text-[12.5px] transition-colors cursor-pointer">Jelajahi Katalog</button>
+                ` : state.authReason === "cart" ? `
+                  <button type="button" id="go-cart" class="btn-sheen w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13.5px] font-medium shadow-[0_12px_30px_rgba(217,67,43,0.34)] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"><span>Buka Keranjang Sekarang</span><span>→</span></button>
+                  <button type="button" id="go-catalog" class="w-full h-10 rounded-full bg-white/[0.05] border border-white/10 hover:border-white/30 text-white/85 hover:text-white text-[12.5px] transition-colors cursor-pointer">Lanjut Pilih Barang di Katalog</button>
+                  <button type="button" id="go-dashboard" class="w-full h-10 rounded-full bg-transparent border border-white/[0.08] hover:border-white/25 text-white/70 hover:text-white text-[12.5px] transition-colors cursor-pointer">Buka Dashboard</button>
+                ` : `
+                  <button type="button" id="go-dashboard" class="btn-sheen w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13.5px] font-medium shadow-[0_12px_30px_rgba(217,67,43,0.34)] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"><span>Buka Dashboard</span><span>→</span></button>
+                  <button type="button" id="go-catalog" class="w-full h-10 rounded-full bg-white/[0.05] border border-white/10 hover:border-white/30 text-white/85 hover:text-white text-[12.5px] transition-colors cursor-pointer">Jelajahi Katalog</button>
+                  <button type="button" id="go-sell" class="w-full h-10 rounded-full bg-transparent border border-white/[0.08] hover:border-white/25 text-white/70 hover:text-white text-[12.5px] transition-colors cursor-pointer">Pasang Iklan Sekarang</button>
+                `}
+              </div>
+            </div>
+          `;
+          document.getElementById("go-dashboard")?.addEventListener("click", () => goPage("./dashboard.html", "to-dashboard"));
+          document.getElementById("go-catalog")?.addEventListener("click", () => goHome("./index.html#katalog"));
+          document.getElementById("go-sell")?.addEventListener("click", () => goHome("./index.html?sell=1"));
+          document.getElementById("go-cart")?.addEventListener("click", () => goHome("./index.html?cart=1"));
+        } else if (state.view === "forgot" || state.view === "forgot_sent") {
+          bodyEl.innerHTML = `
+            <div class="space-y-5 animate-viewEnter">
+              <button type="button" id="fg-back" class="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase text-white/50 hover:text-[#ff6b52] cursor-pointer">← Kembali ke Masuk</button>
+              ${state.view === "forgot_sent" ? `
+                <div class="rounded-2xl bg-[#090b0f] border border-[#d9432b]/35 p-5 space-y-2.5">
+                  <div class="text-[#ff6b52] text-lg">✓</div>
+                  <h2 class="text-[18px] font-medium text-white">Permintaan tercatat</h2>
+                  <p class="text-[12.5px] text-white/60 leading-relaxed">Tiket reset kata sandi untuk <strong class="font-mono text-white/90">@${state.username}</strong> telah diteruskan ke tim dukungan App Pengelola.</p>
+                </div>
+              ` : `
+                <form id="fg-form" class="space-y-4">
+                  <div>
+                    <h1 class="text-[24px] font-medium tracking-[-0.03em] text-white">Reset kata sandi</h1>
+                    <p class="mt-1.5 text-[12.5px] text-white/50">Masukkan username akun yang ingin dipulihkan.</p>
+                  </div>
+                  <div class="flex items-center rounded-2xl bg-[#090b0f] border border-white/[0.1] focus-within:border-[#ff4b2f]/70 focus-within:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] overflow-hidden transition-all">
+                    <span class="pl-3.5 pr-2.5 text-white/35"><i data-lucide="at-sign" class="w-4 h-4"></i></span>
+                    <input id="fg-user" type="text" required value="${state.username}" placeholder="Username" class="flex-1 h-11 pr-4 bg-transparent text-[13.5px] text-white placeholder:text-white/35 focus:outline-none" />
+                  </div>
+                  ${state.err ? `<p class="text-[12px] text-[#ff6b52]">${state.err}</p>` : ""}
+                  <button type="submit" class="btn-sheen w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13.5px] font-medium shadow-[0_12px_28px_rgba(217,67,43,0.3)] cursor-pointer">Ajukan Reset Sandi</button>
+                </form>
+              `}
+            </div>
+          `;
+          document.getElementById("fg-back").addEventListener("click", () => { state.view = "form"; state.err = ""; render(); });
+          document.getElementById("fg-user")?.addEventListener("input", (e) => { state.username = cleanUser(e.target.value); e.target.value = state.username; });
+          document.getElementById("fg-form")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            if (state.username.length < 3) { state.err = "Masukkan username terdaftar minimal 3 karakter."; render(); return; }
+            state.err = ""; state.view = "forgot_sent"; render();
+          });
+        } else {
+          const sc = strength(state.password);
+          bodyEl.innerHTML = `
+            <div class="space-y-5">
+              ${state.authReason ? `
+                <div class="rounded-2xl border border-amber-400/25 bg-amber-500/[0.08] px-3.5 py-2.5 flex items-start gap-2.5 text-[12px] text-amber-100/90 leading-relaxed animate-viewEnter">
+                  <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5"></i>
+                  <span>${state.authReason === "dashboard" ? "Untuk membuka Dashboard, silakan " : state.authReason === "cart" ? "Untuk menambahkan barang &amp; menggunakan Keranjang, silakan " : "Untuk menjual barang &amp; pasang iklan, silakan "}<strong class="text-white font-medium">masuk</strong> atau <strong class="text-white font-medium">daftar akun</strong> terlebih dahulu.</span>
+                </div>
+              ` : ""}
+
+              <div class="relative grid grid-cols-2 p-1 rounded-full bg-[#090b0f] border border-white/[0.09]">
+                <div class="absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-white shadow-[0_4px_16px_rgba(255,255,255,0.2)] transition-transform duration-400 ease-[cubic-bezier(0.34,1.35,0.64,1)] ${state.tab === "login" ? "translate-x-0" : "translate-x-[calc(100%+4px)]"}"></div>
+                <button type="button" id="tab-login" class="relative z-10 py-2 rounded-full font-mono text-[10.5px] tracking-[0.1em] uppercase font-medium transition-colors cursor-pointer ${state.tab === "login" ? "text-[#111214]" : "text-white/50 hover:text-white/80"}">MASUK</button>
+                <button type="button" id="tab-reg" class="relative z-10 py-2 rounded-full font-mono text-[10.5px] tracking-[0.1em] uppercase font-medium transition-colors cursor-pointer ${state.tab === "register" ? "text-[#111214]" : "text-white/50 hover:text-white/80"}">DAFTAR</button>
+              </div>
+
+              <div class="animate-viewEnter">
+                <h1 class="text-[28px] sm:text-[31px] font-medium tracking-[-0.035em] text-white leading-tight">${state.tab === "login" ? "Masuk ke Second" : "Buat akun baru"}</h1>
+                <p class="mt-1.5 text-[12.5px] text-white/50 leading-relaxed">${state.tab === "login" ? "Gunakan username &amp; kata sandi akunmu untuk lanjut transaksi." : "Daftar cepat tanpa email atau nomor HP — langsung siap jual &amp; beli."}</p>
+              </div>
+
+              <form id="auth-form" class="space-y-3">
+                ${state.tab === "register" ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-viewEnter">
+                    <input id="f-name" type="text" required value="${state.name}" placeholder="Nama Lengkap" class="auth-inp w-full h-11 rounded-2xl bg-[#090b0f] border border-white/[0.1] px-3.5 text-[13.5px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#ff4b2f]/70 focus:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] transition-all" />
+                    <div class="relative">
+                      <select id="f-city" style="appearance:none;-webkit-appearance:none;-moz-appearance:none;" class="auth-inp w-full h-11 appearance-none rounded-2xl bg-[#090b0f] border border-white/[0.1] pl-3.5 pr-9 py-0 leading-[42px] text-[13.5px] text-white/90 focus:outline-none focus:border-[#ff4b2f]/70 focus:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] transition-all cursor-pointer">
+                        ${["Jakarta Selatan","Jakarta Pusat","Bandung","Surabaya","Yogyakarta","Tangerang","Bekasi"].map((c) => `<option class="bg-[#111317]" ${state.city === c ? "selected" : ""}>${c}</option>`).join("")}
+                      </select>
+                      <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-white/40 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"></i>
+                    </div>
+                  </div>
+                ` : ""}
+
+                <div class="flex items-center rounded-2xl bg-[#090b0f] border border-white/[0.1] focus-within:border-[#ff4b2f]/70 focus-within:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] overflow-hidden transition-all">
+                  <span class="pl-3.5 pr-2.5 text-white/35"><i data-lucide="at-sign" class="w-4 h-4"></i></span>
+                  <input id="f-user" type="text" required autocomplete="username" value="${state.username}" placeholder="Username" class="auth-inp flex-1 h-11 pr-4 bg-transparent text-[13.5px] text-white placeholder:text-white/35 focus:outline-none" />
+                </div>
+
+                <div class="relative flex items-center rounded-2xl bg-[#090b0f] border border-white/[0.1] focus-within:border-[#ff4b2f]/70 focus-within:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] overflow-hidden transition-all">
+                  <span class="pl-3.5 pr-2.5 text-white/35"><i data-lucide="lock" class="w-4 h-4"></i></span>
+                  <input id="f-pass" type="${state.showPass ? "text" : "password"}" required value="${state.password}" placeholder="Kata Sandi" class="auth-inp flex-1 h-11 pr-10 bg-transparent text-[13.5px] text-white placeholder:text-white/35 focus:outline-none" />
+                  <button type="button" id="btn-eye" aria-label="Tampilkan sandi" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/35 hover:text-white/85 p-1 cursor-pointer"><i data-lucide="${state.showPass ? "eye-off" : "eye"}" class="w-4 h-4"></i></button>
+                </div>
+
+                ${state.tab === "register" ? `
+                  <div id="pw-meter" class="grid grid-cols-4 gap-1.5 px-1 pt-0.5 ${state.password ? "" : "hidden"}">
+                    ${[1,2,3,4].map((l) => `<span class="h-[2px] rounded-full ${sc >= l ? (sc >= 3 ? "bg-emerald-400" : "bg-[#f59e0b]") : "bg-white/10"}"></span>`).join("")}
+                  </div>
+                  <div class="flex items-center rounded-2xl bg-[#090b0f] border border-white/[0.1] focus-within:border-[#ff4b2f]/70 focus-within:shadow-[0_0_0_3px_rgba(217,67,43,0.16)] overflow-hidden transition-all">
+                    <span class="pl-3.5 pr-2.5 text-white/35"><i data-lucide="lock" class="w-4 h-4"></i></span>
+                    <input id="f-confirm" type="${state.showPass ? "text" : "password"}" required value="${state.confirm}" placeholder="Konfirmasi Kata Sandi" class="auth-inp flex-1 h-11 pr-4 bg-transparent text-[13.5px] text-white placeholder:text-white/35 focus:outline-none" />
+                  </div>
+                ` : ""}
+
+                ${state.err ? `<p role="alert" class="text-[12px] text-[#ff6b52] pt-0.5">${state.err}</p>` : ""}
+
+                <button type="submit" class="btn-sheen group mt-2 w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] active:scale-[0.98] text-white text-[13.5px] font-medium tracking-[0.01em] shadow-[0_12px_32px_rgba(217,67,43,0.34)] transition-all duration-300 inline-flex items-center justify-center gap-2 cursor-pointer">
+                  <span>${state.tab === "login" ? "Masuk Sekarang" : "Buat Akun User"}</span>
+                  <span class="transition-transform duration-300 group-hover:translate-x-0.5">→</span>
+                </button>
+
+                <div class="pt-2.5 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5">
+                    <button type="button" id="toggle-remain" role="switch" aria-checked="${state.remain}" class="relative w-9 h-5 rounded-full transition-colors duration-300 cursor-pointer ${state.remain ? "bg-[#d9432b]" : "bg-white/15 border border-white/15"}">
+                      <span class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-300 ${state.remain ? "translate-x-4" : "translate-x-0"}"></span>
+                    </button>
+                    <button type="button" id="toggle-remain-lbl" class="text-[12px] text-white/55 hover:text-white/85 transition-colors cursor-pointer select-none">Tetap masuk di sistem</button>
+                  </div>
+                  ${state.tab === "login" ? `<button type="button" id="btn-forgot" class="text-[11.5px] text-white/45 hover:text-[#ff6b52] transition-colors cursor-pointer">Lupa sandi?</button>` : ""}
+                </div>
+              </form>
+            </div>
+          `;
+
+          bodyEl.querySelectorAll(".auth-inp").forEach((el) => {
+            el.addEventListener("focus", () => { glowActive = true; });
+            el.addEventListener("blur", () => { glowActive = false; });
+          });
+          document.getElementById("tab-login").addEventListener("click", () => { state.tab = "login"; state.err = ""; render(); });
+          document.getElementById("tab-reg").addEventListener("click", () => { state.tab = "register"; state.err = ""; render(); });
+          document.getElementById("btn-forgot")?.addEventListener("click", () => { state.view = "forgot"; state.err = ""; render(); });
+          document.getElementById("btn-eye").addEventListener("click", () => { state.showPass = !state.showPass; render(); });
+          const flipRemain = () => { state.remain = !state.remain; render(); };
+          document.getElementById("toggle-remain").addEventListener("click", flipRemain);
+          document.getElementById("toggle-remain-lbl").addEventListener("click", flipRemain);
+
+          document.getElementById("f-name")?.addEventListener("input", (e) => { state.name = e.target.value; });
+          document.getElementById("f-city")?.addEventListener("change", (e) => { state.city = e.target.value; });
+          document.getElementById("f-user").addEventListener("input", (e) => { state.username = cleanUser(e.target.value); e.target.value = state.username; });
+          document.getElementById("f-confirm")?.addEventListener("input", (e) => { state.confirm = e.target.value; });
+          document.getElementById("f-pass").addEventListener("input", (e) => {
+            state.password = e.target.value;
+            const m = document.getElementById("pw-meter");
+            if (m) {
+              m.classList.toggle("hidden", !state.password);
+              const s = strength(state.password);
+              m.innerHTML = [1,2,3,4].map((l) => `<span class="h-[2px] rounded-full ${s >= l ? (s >= 3 ? "bg-emerald-400" : "bg-[#f59e0b]") : "bg-white/10"}"></span>`).join("");
+            }
+          });
+
+          document.getElementById("auth-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            state.err = "";
+            const u = cleanUser(state.username.trim());
+            if (u.length < 3) { state.err = "Username minimal 3 karakter (huruf, angka, titik, atau _)."; render(); return; }
+            if (state.password.length < 6) { state.err = "Kata sandi minimal 6 karakter."; render(); return; }
+            if (state.tab === "register") {
+              if (state.name.trim().length < 2) { state.err = "Isi nama lengkap terlebih dahulu."; render(); return; }
+              if (state.password !== state.confirm) { state.err = "Konfirmasi kata sandi tidak cocok."; render(); return; }
+              const acc = { name: state.name.trim(), username: u, city: state.city };
+              try {
+                const map = JSON.parse(localStorage.getItem("bekas_demo_accounts") || "{}");
+                map[u] = acc; localStorage.setItem("bekas_demo_accounts", JSON.stringify(map));
+              } catch {}
+              saveSession(acc);
+              return;
+            }
+            let saved = null;
+            try { const map = JSON.parse(localStorage.getItem("bekas_demo_accounts") || "{}"); if (map[u]) saved = map[u]; } catch {}
+            if (saved) saveSession(saved);
+            else { state.err = "Akun belum terdaftar. Pilih Daftar untuk membuat akun."; render(); }
+          });
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

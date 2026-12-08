@@ -1,0 +1,2747 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SECOND® — Marketplace Barang Second Terkurasi dengan Escrow &amp; Nego</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect width='64' height='64' rx='14' fill='%23111214'/%3E%3Cpath d='M32 10L54 50H10L32 10Z' stroke='%23FFFFFF' stroke-width='4.2' stroke-linejoin='round'/%3E%3Cpath d='M32 26.5L41.5 43.5H22.5L32 26.5Z' fill='%23D9432B'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts matching Trionn Typography Stack -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            display: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lenis + GSAP + ScrollTrigger + Lucide (UMD scripts — work seamlessly on file:/// in Chrome) -->
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.1/dist/lenis.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      --bg-obsidian: #040508;
+      --bg-alabaster: #e6e4e2;
+      --bg-silver: #c3c3c3;
+      --accent-ember: #d9432b;
+      --accent-ember-bright: #ff4b2f;
+    }
+
+    html {
+      background-color: #040508;
+      color: #f4f5f6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html.lenis,
+    html.lenis body {
+      height: auto;
+    }
+
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+
+    .lenis.lenis-stopped {
+      overflow: hidden;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      background-color: #040508;
+      color: #f4f5f6;
+      margin: 0;
+    }
+
+    .mono-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding-bottom: 10px;
+      border-bottom: 1px solid currentColor;
+      transition: opacity 0.3s ease;
+    }
+
+    .mono-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 100%;
+      height: 1px;
+      background: #ff4b2f;
+      transform: scaleX(0);
+      transform-origin: right center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mono-link:hover::after {
+      transform: scaleX(1);
+      transform-origin: left center;
+    }
+
+    .mono-arrow {
+      display: inline-block;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mono-link:hover .mono-arrow {
+      transform: translateX(4px);
+    }
+
+    .crosshair {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+    }
+
+    .crosshair::before,
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      background: currentColor;
+    }
+
+    .crosshair::before {
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      transform: translateY(-50%);
+    }
+
+    .crosshair::after {
+      left: 50%;
+      top: 0;
+      width: 1px;
+      height: 100%;
+      transform: translateX(-50%);
+    }
+
+    @keyframes marquee-scroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+
+    .animate-marquee {
+      display: flex;
+      width: max-content;
+      animation: marquee-scroll 26s linear infinite;
+      will-change: transform;
+    }
+
+    .animate-marquee:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+      to { opacity: 1; transform: translateY(0); filter: blur(0); }
+    }
+
+    .animate-fadeIn {
+      animation: fadeIn 0.45s ease-out;
+    }
+
+    /* 5-Column Architectural Shutter Transition */
+    .shutter-col {
+      transform: translate3d(0, 104%, 0);
+      transition: transform 580ms cubic-bezier(0.77, 0, 0.175, 1);
+      will-change: transform;
+    }
+    #page-shutter[data-phase="closing"] .shutter-col {
+      transform: translate3d(0, 0%, 0);
+    }
+    #page-shutter[data-phase="closed"] .shutter-col {
+      transition: none;
+      transform: translate3d(0, 0%, 0);
+    }
+    #page-shutter[data-phase="revealing"] .shutter-col {
+      transform: translate3d(0, -104%, 0);
+      transition: transform 640ms cubic-bezier(0.77, 0, 0.175, 1);
+    }
+    #page-shutter .shutter-word {
+      transform: translate3d(0, 115%, 0);
+      opacity: 0;
+      transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, opacity 360ms ease 180ms;
+    }
+    #page-shutter[data-phase="closing"] .shutter-word {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    #page-shutter[data-phase="closed"] .shutter-word {
+      transition: none;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    #page-shutter[data-phase="revealing"] .shutter-word {
+      transform: translate3d(0, -120%, 0);
+      opacity: 0;
+      transition: transform 440ms cubic-bezier(0.77, 0, 0.175, 1), opacity 300ms ease;
+    }
+
+    ::selection {
+      background: #d9432b;
+      color: #ffffff;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0b0e; }
+    ::-webkit-scrollbar-thumb { background: #3a3d45; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d9432b; }
+
+    /* Adaptive Header Polarity Classes */
+    header[data-mode="dark"] .hdr-brand { color: #ffffff; }
+    header[data-mode="light"] .hdr-brand { color: #111214; }
+    header[data-mode="dark"] .hdr-login { color: rgba(255,255,255,0.85); }
+    header[data-mode="light"] .hdr-login { color: rgba(17,18,20,0.82); }
+    header[data-mode="dark"] .hdr-user-pill { border-color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.08); color: #ffffff; }
+    header[data-mode="light"] .hdr-user-pill { border-color: rgba(17,18,20,0.28); background: rgba(0,0,0,0.05); color: #111214; }
+    header[data-mode="dark"] .hdr-cta { background: #ffffff; color: #111214; }
+    header[data-mode="light"] .hdr-cta { background: #111214; color: #ffffff; }
+    header[data-mode="dark"] .hdr-menu { border-color: rgba(255,255,255,0.5); color: #ffffff; }
+    header[data-mode="light"] .hdr-menu { border-color: rgba(17,18,20,0.45); color: #111214; }
+    header[data-mode="dark"] .hdr-cart { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.06); color: #ffffff; }
+    header[data-mode="light"] .hdr-cart { border-color: rgba(17,18,20,0.3); background: rgba(0,0,0,0.05); color: #111214; }
+  </style>
+</head>
+<body>
+  <!-- ======================== 5-COLUMN ARCHITECTURAL SHUTTER TRANSITION ======================== -->
+  <div id="page-shutter" data-phase="idle" aria-hidden="true" class="hidden fixed inset-0 z-[130] overflow-hidden select-none pointer-events-auto">
+    <div class="grid grid-cols-5 w-full h-full">
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+    </div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+      <div class="overflow-hidden py-2">
+        <span class="shutter-word block font-display font-semibold tracking-[-0.04em] text-[36px] sm:text-[54px] text-white/90">SECOND®</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== PRELOADER ======================== -->
+  <div
+    id="preloader"
+    class="fixed inset-0 z-[100] flex flex-col justify-between bg-[#c8c8c8] text-[#111214] px-7 py-6 transition-transform duration-[760ms] ease-[cubic-bezier(0.76,0,0.24,1)]"
+  >
+    <div class="flex items-center justify-between">
+      <span class="crosshair text-[#111214]/70"></span>
+      <span class="font-mono text-[10px] tracking-[0.16em] uppercase text-[#111214]/65">
+        SECOND® — C2C CURATED MARKETPLACE
+      </span>
+      <span class="crosshair text-[#111214]/70"></span>
+    </div>
+
+    <div class="flex flex-col items-center justify-center gap-6">
+      <svg id="preloader-logo" width="88" height="88" viewBox="0 0 88 88" fill="none">
+        <path
+          id="preloader-stroke"
+          d="M44 10L79 73H9L44 10Z"
+          stroke="#111214"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+          stroke-dasharray="220"
+          stroke-dashoffset="220"
+        />
+        <path
+          id="preloader-inner"
+          d="M44 35L59 62H29L44 35Z"
+          fill="#d9432b"
+          fill-opacity="0.2"
+          stroke="#d9432b"
+          stroke-width="1.2"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <div class="w-56 h-[1px] bg-[#111214]/15 overflow-hidden">
+        <div id="preloader-bar" class="h-full bg-[#111214] transition-all duration-75" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between">
+      <span class="crosshair text-[#111214]/70"></span>
+      <div class="flex items-baseline gap-2 font-mono text-xs tracking-[0.12em]">
+        <span class="text-[#111214]/55">LOADING</span>
+        <span id="preloader-pct" class="text-lg font-medium tabular-nums">00%</span>
+      </div>
+      <span class="crosshair text-[#111214]/70"></span>
+    </div>
+  </div>
+
+  <!-- ======================== ADAPTIVE HEADER ======================== -->
+  <header
+    id="main-header"
+    data-mode="dark"
+    class="fixed top-0 left-0 right-0 z-50 px-5 sm:px-8 lg:px-10 py-5 flex items-center justify-between pointer-events-none transition-colors duration-500"
+  >
+    <a
+      href="#hero"
+      data-scroll="#hero"
+      class="hdr-brand pointer-events-auto inline-flex items-center gap-2.5 group transition-colors duration-500"
+    >
+      <svg width="22" height="22" viewBox="0 0 28 28" fill="none" class="transition-transform duration-500 group-hover:rotate-12">
+        <path d="M14 3.2L25.2 23.2H2.8L14 3.2Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+        <path d="M14 11.4L18.6 19.8H9.4L14 11.4Z" fill="#d9432b" />
+      </svg>
+      <span class="font-display font-bold tracking-[-0.02em] text-[15px] sm:text-base">
+        SECOND<sup class="text-[9px] ml-0.5 font-normal">®</sup>
+      </span>
+    </a>
+
+    <div class="pointer-events-auto flex items-center gap-2.5">
+      <a
+        id="hdr-login-link"
+        href="./login.html"
+        data-login-nav
+        class="hdr-login hidden sm:inline-flex items-center px-3.5 h-9 rounded-full font-mono text-[10px] tracking-[0.08em] uppercase transition-all duration-300 hover:opacity-80"
+      >
+        MASUK
+      </a>
+
+      <button
+        type="button"
+        id="hdr-user-pill"
+        title="Buka dashboard akun"
+        class="hdr-user-pill hidden items-center gap-1.5 px-3.5 h-9 rounded-full font-mono text-[10px] tracking-[0.08em] uppercase border transition-all duration-300 cursor-pointer"
+      >
+        <i data-lucide="user" class="w-3 h-3 text-[#ff4b2f]"></i>
+        <span id="hdr-user-name" class="max-w-[90px] truncate"></span>
+        <span class="text-[9px] opacity-60">↗</span>
+      </button>
+
+      <button
+        type="button"
+        id="btn-open-cart"
+        aria-label="Keranjang"
+        class="hdr-cart relative w-9 h-9 rounded-full border flex items-center justify-center transition-all duration-300 cursor-pointer active:scale-95"
+      >
+        <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+        <span id="hdr-cart-badge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#d9432b] text-white font-mono text-[9px] font-medium flex items-center justify-center">0</span>
+      </button>
+
+      <button
+        type="button"
+        data-open-sell
+        class="hdr-cta px-4 sm:px-5 h-9 rounded-full font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase font-medium transition-all duration-300 cursor-pointer active:scale-95 hover:opacity-90"
+      >
+        JUAL BARANG
+      </button>
+
+      <button
+        type="button"
+        id="btn-open-menu"
+        class="hdr-menu px-4 h-9 rounded-full font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase border transition-all duration-300 inline-flex items-center gap-2 cursor-pointer active:scale-95"
+      >
+        <span>MENU</span>
+        <span class="text-xs leading-none">=</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Right-side Pure White Drawer -->
+  <div id="menu-backdrop" class="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-500"></div>
+  <aside
+    id="menu-drawer"
+    class="fixed top-3 right-3 bottom-3 z-[70] w-[min(92vw,370px)] rounded-xl bg-white text-[#111214] shadow-2xl flex flex-col justify-between p-6 translate-x-[112%] transition-transform duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+  >
+    <div class="flex items-center justify-end gap-2">
+      <button type="button" data-open-sell class="px-4 h-9 rounded-full bg-[#111214] text-white font-mono text-[10px] tracking-[0.08em] uppercase hover:bg-[#272727] cursor-pointer">
+        JUAL BARANG
+      </button>
+      <button type="button" id="btn-close-menu" class="px-3.5 h-9 rounded-full border border-[#111214]/40 text-[#111214] font-mono text-[10px] tracking-[0.08em] uppercase inline-flex items-center gap-1.5 hover:border-[#111214] cursor-pointer">
+        <span>MENU</span>
+        <i data-lucide="x" class="w-3 h-3"></i>
+      </button>
+    </div>
+
+    <nav class="my-auto flex flex-col gap-3 pl-2">
+      <button type="button" data-scroll="#katalog" class="menu-nav-btn group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors cursor-pointer">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214]/65 group-hover:text-[#111214] group-hover:translate-x-2 transition-all duration-300">Katalog</span>
+        <span class="font-mono text-[10px] text-[#111214]/40 group-hover:text-[#d9432b]">01</span>
+      </button>
+      <button type="button" data-scroll="#ekosistem" class="menu-nav-btn group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors cursor-pointer">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214]/65 group-hover:text-[#111214] group-hover:translate-x-2 transition-all duration-300">Ekosistem</span>
+        <span class="font-mono text-[10px] text-[#111214]/40 group-hover:text-[#d9432b]">02</span>
+      </button>
+      <button type="button" data-scroll="#kurasi-motion" class="menu-nav-btn group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors cursor-pointer">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214]/65 group-hover:text-[#111214] group-hover:translate-x-2 transition-all duration-300">Kurasi 3D</span>
+        <span class="font-mono text-[10px] text-[#111214]/40 group-hover:text-[#d9432b]">03</span>
+      </button>
+      <button type="button" data-scroll="#cerita" class="menu-nav-btn group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors cursor-pointer">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214]/65 group-hover:text-[#111214] group-hover:translate-x-2 transition-all duration-300">Cerita User</span>
+        <span class="font-mono text-[10px] text-[#111214]/40 group-hover:text-[#d9432b]">04</span>
+      </button>
+      <button type="button" data-scroll="#footer" class="menu-nav-btn group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors cursor-pointer">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214]/65 group-hover:text-[#111214] group-hover:translate-x-2 transition-all duration-300">Kontak</span>
+        <span class="font-mono text-[10px] text-[#111214]/40 group-hover:text-[#d9432b]">05</span>
+      </button>
+      <a id="drawer-dash-link" href="./dashboard.html" data-dashboard-nav class="hidden group text-left items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#14b8a6] transition-colors">
+        <span class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214] group-hover:text-[#0f766e] group-hover:translate-x-2 transition-all duration-300">Dashboard</span>
+        <span class="font-mono text-[10px] text-[#0f766e]">06</span>
+      </a>
+      <a href="./login.html" data-login-nav class="group text-left flex items-baseline justify-between py-1.5 border-b border-black/10 hover:border-[#d9432b] transition-colors">
+        <span id="drawer-login-label" class="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#d9432b] group-hover:translate-x-2 transition-all duration-300">Masuk / Daftar</span>
+        <span id="drawer-login-num" class="font-mono text-[10px] text-[#d9432b]">06</span>
+      </a>
+    </nav>
+
+    <div class="pt-4 border-t border-black/10 flex items-center justify-between font-mono text-[10px] tracking-[0.08em] uppercase text-[#111214]/55">
+      <span>WEB USER • C2C ESCROW</span>
+      <span class="text-[#d9432b]">SYNC APP PENGELOLA</span>
+    </div>
+  </aside>
+
+  <main class="relative w-full min-h-screen bg-[#040508]">
+    <!-- ======================== 1. HERO (DARK) ======================== -->
+    <section
+      id="hero"
+      data-polarity="dark"
+      class="relative min-h-screen w-full bg-[#040508] text-white overflow-hidden flex flex-col justify-between px-5 sm:px-8 lg:px-10 pt-28 pb-8 select-none"
+    >
+      <canvas id="hero-canvas" class="absolute inset-0 z-0 pointer-events-none"></canvas>
+
+      <div class="relative z-10 max-w-2xl mt-2 sm:mt-6">
+        <h1
+          id="hero-title"
+          class="font-sans font-normal tracking-[-0.045em] leading-[0.96] text-[46px] sm:text-[68px] lg:text-[84px] text-[#f2f3f5] opacity-0 translate-y-6 blur-md transition-all duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        >
+          Barang second,<br />bermakna lagi.
+        </h1>
+
+        <div id="hero-ctas" class="mt-9 flex flex-wrap items-center gap-7 sm:gap-9 opacity-0 translate-y-4 transition-all duration-1000 delay-150">
+          <button type="button" data-scroll="#katalog" class="mono-link text-[#e1e4e7] hover:text-white cursor-pointer">
+            <span>JELAJAHI KATALOG</span>
+            <span class="mono-arrow">→</span>
+          </button>
+          <button type="button" data-open-sell class="mono-link text-[#e1e4e7] hover:text-white cursor-pointer">
+            <span>MULAI JUAL SEKARANG</span>
+            <span class="mono-arrow">→</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative z-10 grid grid-cols-1 md:grid-cols-3 items-end gap-6 pt-12">
+        <div class="flex items-center gap-3">
+          <button type="button" data-scroll="#katalog" aria-label="Scroll ke bawah" class="w-9 h-9 rounded-full border border-white/25 hover:border-white/75 flex items-center justify-center text-white/70 hover:text-white transition-all duration-300 hover:translate-y-0.5 cursor-pointer">
+            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+          </button>
+          <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-white/40 hidden sm:inline">
+            SCROLL UNTUK EKSPLORASI
+          </span>
+        </div>
+
+        <div class="flex flex-col items-center justify-center text-center">
+          <button type="button" id="btn-hold-blast" class="group relative flex flex-col items-center gap-1.5 px-4 py-2 rounded-full cursor-pointer transition-transform active:scale-95">
+            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.1em] uppercase text-white/90">
+              <span>TAHAN UNTUK</span>
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-[#ff4b2f] group-hover:scale-125 transition-transform"></i>
+              <span>LEDAKKAN</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.1em] uppercase text-white/60">
+              <span>COBA</span>
+              <i data-lucide="zap" class="w-3 h-3 text-[#ff934f]"></i>
+              <span>SENTUH GARISNYA.</span>
+            </span>
+            <span class="mt-1 w-36 h-[2px] bg-white/10 rounded-full overflow-hidden block">
+              <span id="blast-bar" class="block h-full bg-[#ff4b2f] transition-all duration-75" style="width: 0%"></span>
+            </span>
+          </button>
+          <span id="blast-counter" class="hidden font-mono text-[9px] tracking-[0.12em] uppercase text-[#ff4b2f]/80 mt-0.5"></span>
+        </div>
+
+        <div class="hidden md:block" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- ======================== 2. MANIFESTO & BLIND WIPE MARQUEE ======================== -->
+    <section id="tentang" data-polarity="dark" class="relative bg-[#040508] text-white px-5 sm:px-8 lg:px-10 pt-24 pb-28">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex items-center justify-between border-t border-white/15 pt-6 mb-14">
+          <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-white/50">TENTANG PLATFORM</span>
+          <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-white/50">WEB USER ↔ APP PENGELOLA</span>
+        </div>
+
+        <p id="manifesto-text" class="text-[28px] sm:text-[42px] lg:text-[54px] leading-[1.12] tracking-[-0.03em] font-normal text-[#f2f3f5] max-w-5xl"></p>
+
+        <div class="mt-12 flex flex-wrap items-center justify-between gap-6">
+          <button type="button" data-scroll="#ekosistem" class="mono-link text-white/90 hover:text-white cursor-pointer">
+            <span>LIHAT CARA KERJA ESCROW</span>
+            <span class="mono-arrow">→</span>
+          </button>
+          <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">KURASI KETAT. TRANSAKSI TERJAGA.</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="blinds-wrap" data-polarity="light" class="relative bg-[#040508] overflow-hidden">
+      <div class="flex flex-col">
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+        <div class="h-5 sm:h-7 w-full overflow-hidden"><div class="blind-bar w-full h-full bg-[#e6e4e2] origin-bottom"></div></div>
+      </div>
+
+      <div class="bg-[#e6e4e2] text-[#111214] pt-12 pb-16 border-b border-black/10 overflow-hidden">
+        <div class="px-5 sm:px-8 lg:px-10 mb-5 flex items-center justify-between font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
+          <span>VISI TERUKUR. EKSEKUSI AMAN.</span>
+          <span>MULTI-KATEGORI • ESCROW AKTIF</span>
+        </div>
+
+        <div class="animate-marquee select-none">
+          <div class="flex items-center whitespace-nowrap font-display font-semibold uppercase tracking-[-0.04em] text-[64px] sm:text-[104px] lg:text-[138px] leading-[0.92] text-[#111214]">
+            <span class="mx-6 text-[#d9432b]">+</span><span>KURASI</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>NEGO</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>ESCROW</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>TERJAGA</span>
+          </div>
+          <div class="flex items-center whitespace-nowrap font-display font-semibold uppercase tracking-[-0.04em] text-[64px] sm:text-[104px] lg:text-[138px] leading-[0.92] text-[#111214]">
+            <span class="mx-6 text-[#d9432b]">+</span><span>KURASI</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>NEGO</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>ESCROW</span>
+            <span class="mx-6 text-[#d9432b]">+</span><span>TERJAGA</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================== 3. KEY FACTS TRIPTYCH ======================== -->
+    <section id="key-facts" data-polarity="light" class="relative bg-[#e6e4e2] text-[#111214] px-5 sm:px-8 lg:px-10 pt-20 pb-20 overflow-hidden">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex items-end justify-between mb-12">
+          <h2 class="text-[40px] sm:text-[56px] tracking-[-0.04em] leading-none font-normal">Fakta utama</h2>
+          <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/55 hidden sm:inline">STANDAR KEPERCAYAAN C2C</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7 items-stretch">
+          <!-- Left Skewed Dark Card -->
+          <div id="kf-left" class="relative min-h-[400px] sm:min-h-[440px] rounded-xl overflow-hidden bg-[#171717] text-white p-6 flex flex-col justify-between shadow-xl will-change-transform group">
+            <img src="./web/public/images/camera-dark.jpg" alt="Barang elektronik preloved terkurasi" class="absolute inset-0 w-full h-full object-cover opacity-70 transition-transform duration-700 group-hover:scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/55"></div>
+            <div class="relative z-10 flex items-center justify-between">
+              <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-white/80">PRE-MODERATION</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-sm font-mono text-[9px] uppercase tracking-[0.08em]">
+                <i data-lucide="shield-check" class="w-3 h-3 text-[#ff4b2f]"></i> APP PETUGAS
+              </span>
+            </div>
+            <div class="relative z-10 flex items-end justify-between gap-4">
+              <p class="text-[13px] leading-[1.45] text-white/80 max-w-[180px]">Setiap listing baru dicek petugas sebelum tayang di Web User.</p>
+              <span class="font-display font-semibold text-[46px] sm:text-[52px] leading-none tracking-[-0.04em] tabular-nums">100%</span>
+            </div>
+          </div>
+
+          <!-- Center Card with Pure-White Circle Odometer -->
+          <div class="relative min-h-[400px] sm:min-h-[440px] rounded-xl bg-[#dfddd9] border border-black/10 p-6 flex flex-col justify-between items-center text-center">
+            <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/65">TRANSAKSI ESCROW AMAN</span>
+            <div id="kf-circle" class="w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-white shadow-sm flex flex-col items-center justify-center will-change-transform">
+              <span class="font-display font-medium text-[46px] sm:text-[54px] tracking-[-0.04em] leading-none text-[#111214] tabular-nums">
+                12K<sup class="text-[28px] text-[#d9432b]">+</sup>
+              </span>
+              <span class="mt-1.5 font-mono text-[9px] tracking-[0.12em] uppercase text-[#111214]/50">BARANG BERPINDAH TANGAN</span>
+            </div>
+            <p class="text-[13px] leading-[1.5] text-[#111214]/70 max-w-[235px]">
+              96% transaksi selesai mulus dengan proteksi rekening bersama &amp; garansi retur 3×24 jam.
+            </p>
+          </div>
+
+          <!-- Right Skewed Charcoal Card -->
+          <div id="kf-right" class="relative min-h-[400px] sm:min-h-[440px] rounded-xl overflow-hidden bg-[#2f3135] text-white p-6 flex flex-col justify-between shadow-xl will-change-transform group">
+            <div class="flex items-center justify-between relative z-10">
+              <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-white/75">SLA MODERASI &amp; CS</span>
+              <span class="w-2 h-2 rounded-full bg-[#ff4b2f] animate-pulse"></span>
+            </div>
+            <div class="relative my-4 flex-1 rounded-lg overflow-hidden bg-[#24262e]">
+              <img src="./web/public/images/sneakers-blinds.jpg" alt="Kurasi sepatu vintage terverifikasi" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+            </div>
+            <div class="relative z-10 flex items-end justify-between gap-4">
+              <p class="text-[13px] leading-[1.45] text-white/75 max-w-[165px]">Beda kategori. Satu standar kurasi di App Pengelola.</p>
+              <span class="font-display font-semibold text-[42px] sm:text-[48px] leading-none tracking-[-0.04em] tabular-nums">&lt;30m</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-24 text-center">
+          <p class="font-mono text-[10px] tracking-[0.18em] uppercase text-[#111214]/50 mb-8">TERINTEGRASI DENGAN EKOSISTEM PEMBAYARAN &amp; KURIR</p>
+          <div class="flex flex-wrap items-center justify-center gap-x-10 sm:gap-x-14 gap-y-5">
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">QRIS</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">INSTANT PAY</span></div>
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">VIRTUAL ACCOUNT</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">BANK ESCROW</span></div>
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">J&amp;T EXPRESS</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">PAJAK 10RB / TX</span></div>
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">JNE EXPRESS</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">TRACKED AWB</span></div>
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">SICEPAT</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">AUTO PICKUP</span></div>
+            <div class="flex flex-col items-center opacity-75 hover:opacity-100"><span class="font-display font-semibold text-[18px] sm:text-[21px]">ANTERAJA</span><span class="font-mono text-[8px] tracking-[0.14em] text-[#111214]/45">SIGNED WEBHOOK</span></div>
+          </div>
+        </div>
+
+        <div class="mt-20 flex flex-col items-center">
+          <div class="w-full max-w-xl flex items-center">
+            <div class="flex-1 h-[1px] bg-black/15"></div>
+            <span class="mx-3 font-mono text-xs text-black/45 leading-none">×</span>
+            <div class="flex-1 h-[1px] bg-black/15"></div>
+          </div>
+          <div class="w-[1px] h-16 bg-black/15"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== 4. HORIZONTAL SHOWCASE ======================== -->
+    <section id="katalog" data-polarity="light" class="relative bg-[#e6e4e2] text-[#111214] overflow-hidden min-h-screen flex flex-col justify-center py-24 lg:pt-24 lg:pb-10">
+      <div class="px-5 sm:px-8 lg:px-10 mb-8 lg:mb-10 flex flex-col gap-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55 block mb-2">KATALOG PILIHAN — TERVERIFIKASI</span>
+            <h2 class="text-[36px] sm:text-[52px] tracking-[-0.04em] leading-[1.02] font-normal">Pilihan terbaru</h2>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-end">
+            <button type="button" id="btn-katalog-auto" class="h-9 px-3.5 rounded-full border border-black/15 text-[#111214]/75 hover:border-[#111214] hover:text-[#111214] font-mono text-[10px] tracking-[0.08em] uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+              <i data-lucide="play" class="w-3 h-3"></i><span>Geser Kanan</span>
+            </button>
+            <button type="button" id="btn-katalog-prev" aria-label="Geser kiri" class="w-9 h-9 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="btn-katalog-next" aria-label="Geser kanan" class="w-9 h-9 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+        <div id="category-filters" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+
+      <div id="showcase-track" class="flex flex-row gap-6 lg:gap-10 px-5 sm:px-8 lg:px-10 overflow-x-auto pb-4 cursor-grab active:cursor-grabbing select-none" style="scrollbar-width:none;-ms-overflow-style:none;"></div>
+
+      <div class="px-5 sm:px-8 lg:px-10 mt-6 flex items-center gap-4">
+        <div class="flex-1 h-[2px] rounded-full bg-black/10 overflow-hidden">
+          <div id="showcase-progress" class="h-full bg-[#111214] transition-all duration-150" style="width:12%"></div>
+        </div>
+        <span class="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[#111214]/50 shrink-0">GESER / DRAG OPSIONAL</span>
+      </div>
+    </section>
+
+    <!-- ======================== 5. ECOSYSTEM MONOLITH ======================== -->
+    <div id="ekosistem">
+      <section data-polarity="light" class="bg-[#e6e4e2] text-[#111214] pt-24 pb-20 px-5 sm:px-8 lg:px-10 overflow-hidden">
+        <div class="max-w-6xl mx-auto">
+          <div class="flex items-center justify-between border-t border-black/15 pt-5 mb-12 font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
+            <span>ARSITEKTUR DUA KLIEN</span>
+            <span>1 SHARED BACKEND API</span>
+          </div>
+          <div id="stack-words" class="flex flex-col gap-1 sm:gap-2 font-display font-semibold uppercase tracking-[-0.045em] leading-[0.88] text-[48px] sm:text-[88px] lg:text-[124px] select-none">
+            <div class="stack-word">KATALOG</div>
+            <div class="stack-word text-right text-[#111214]/80">CHAT NEGO</div>
+            <div class="stack-word text-[#d9432b]">ESCROW</div>
+            <div class="stack-word text-right">APP PENGELOLA</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="ekosistem-monolith" data-polarity="dark" class="relative bg-[#07080a] text-white py-28 sm:py-36 px-5 sm:px-8 lg:px-10 overflow-hidden">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: radial-gradient(ellipse 65% 48% at 50% 48%, rgba(255,255,255,0.065) 0%, rgba(20,22,28,0.3) 45%, rgba(7,8,10,0.98) 82%);"></div>
+        <div class="relative z-10 max-w-6xl mx-auto">
+          <div class="text-center mb-16">
+            <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.18em] uppercase text-white/60">EKOSISTEM WEB USER ↔ APP PENGELOLA</span>
+          </div>
+
+          <div class="relative">
+            <div class="lg:sticky lg:top-24 flex justify-center items-center pointer-events-none mb-12 lg:mb-0 lg:h-[520px]">
+              <div id="monolith-img" class="relative w-[290px] h-[290px] sm:w-[400px] sm:h-[400px] lg:w-[460px] lg:h-[460px] will-change-transform">
+                <img src="./web/public/images/stone-monolith.jpg" alt="Monolit keamanan escrow" class="w-full h-full object-cover rounded-2xl opacity-90" style="mask-image: radial-gradient(circle at center, black 48%, transparent 82%); -webkit-mask-image: radial-gradient(circle at center, black 48%, transparent 82%);" />
+              </div>
+            </div>
+            <div id="pillars-list" class="relative z-10 lg:-mt-[470px] flex flex-col gap-6 sm:gap-8"></div>
+          </div>
+
+          <div class="mt-24 pt-8 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.14em] uppercase text-white/70 text-center sm:text-left">
+              ✦ WEB USER &amp; APP PENGELOLA. SATU STANDAR KEPERCAYAAN.
+            </span>
+            <button type="button" data-scroll="#kurasi-motion" class="mono-link text-white cursor-pointer">
+              <span>LIHAT KURASI 3D</span>
+              <span class="mono-arrow">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================== 6. USER STORIES ======================== -->
+    <section id="cerita" data-polarity="light" class="bg-[#e6e4e2] text-[#111214] py-24 sm:py-32 px-5 sm:px-8 lg:px-10">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-10 border-b border-black/15">
+          <div>
+            <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55 block mb-2">TESTIMONI TERVERIFIKASI</span>
+            <h2 class="text-[38px] sm:text-[54px] tracking-[-0.04em] leading-none font-normal">Cerita pengguna</h2>
+          </div>
+          <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/55">PEMBELI &amp; PENJUAL DI EKOSISTEM C2C</span>
+        </div>
+
+        <div class="mt-12 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-10 lg:gap-16 items-start">
+          <div id="stories-nav" class="flex flex-row lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0"></div>
+          <div id="story-stage" class="flex flex-col justify-between min-h-[290px] lg:pl-6 lg:border-l border-black/10"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== 7. CURATED IN MOTION (3D RIBBON -> 3x2 GRID) ======================== -->
+    <section id="kurasi-motion" data-polarity="light" class="relative bg-[#c3c3c3] text-[#111214] min-h-screen w-full overflow-hidden flex flex-col justify-between px-5 sm:px-8 lg:px-10 pt-24 pb-8">
+      <svg aria-hidden="true" viewBox="0 0 600 420" fill="none" class="pointer-events-none absolute top-14 left-4 w-[420px] sm:w-[560px] opacity-35">
+        <path d="M280 85 C 120 75, 20 35, 85 12 C 135 -4, 195 10, 210 18" stroke="#111214" stroke-width="0.9" />
+        <path d="M360 220 C 170 225, 45 255, 40 310" stroke="#111214" stroke-width="0.9" />
+      </svg>
+
+      <div class="relative z-20 flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
+        <span>PORTFOLIO BARANG KURASI</span>
+        <div class="hidden lg:inline-flex items-center gap-2">
+          <div class="inline-flex items-center p-0.5 rounded-full border border-black/15 bg-black/[0.04]">
+            <button type="button" id="btn-mode-ribbon" class="px-2.5 h-6 rounded-full text-[9.5px] bg-[#111214] text-white cursor-pointer transition-colors">3D RIBBON</button>
+            <button type="button" id="btn-mode-grid" class="px-2.5 h-6 rounded-full text-[9.5px] text-[#111214]/65 hover:text-[#111214] cursor-pointer transition-colors">3×2 GRID</button>
+          </div>
+          <button type="button" id="btn-ribbon-prev" aria-label="Geser ribbon ke kiri" class="w-7 h-7 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center cursor-pointer transition-colors"><i data-lucide="arrow-left" class="w-3 h-3"></i></button>
+          <button type="button" id="btn-ribbon-next" aria-label="Geser ribbon ke kanan" class="w-7 h-7 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center cursor-pointer transition-colors"><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
+          <button type="button" id="btn-ribbon-auto" class="hidden text-[9.5px] text-[#d9432b] hover:underline cursor-pointer">Auto</button>
+        </div>
+      </div>
+
+      <div class="relative flex-1 flex items-center justify-center my-6">
+        <div id="motion-headline" class="pointer-events-none select-none lg:absolute lg:inset-0 flex flex-col items-center justify-center text-center z-0 mb-8 lg:mb-0 will-change-[opacity,transform]">
+          <div class="font-display font-semibold uppercase tracking-[-0.045em] leading-[0.86] text-[52px] sm:text-[92px] lg:text-[132px] text-[#2a2b2e]/90">CURATED IN</div>
+          <p class="my-2 sm:my-3 font-mono text-[9px] sm:text-[10px] tracking-[0.16em] uppercase text-[#111214]/65 max-w-xs">MENJELAJAHI BARANG PRELOVED TERBAIK SETIAP HARI.</p>
+          <div class="font-display font-semibold uppercase tracking-[-0.045em] leading-[0.86] text-[52px] sm:text-[92px] lg:text-[132px] text-[#2a2b2e]/90">MOTION</div>
+        </div>
+
+        <div id="motion-grid" class="relative z-10 w-full max-w-[1160px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-7" style="transform-style: preserve-3d">
+          <div id="motion-divider" aria-hidden="true" class="hidden lg:block pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[1px] bg-[#111214]/20 opacity-0"></div>
+        </div>
+      </div>
+
+      <div class="relative z-20 flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4">
+        <p class="text-[12.5px] leading-[1.5] text-[#111214]/75 max-w-[290px]">
+          Kurasi harian barang second berkualitas tinggi yang lolos verifikasi petugas dan siap dinego langsung.
+        </p>
+        <button type="button" data-scroll="#katalog" class="mono-link text-[#111214] self-start sm:self-end cursor-pointer">
+          <span>JELAJAHI SEMUA KATEGORI</span>
+          <span class="mono-arrow">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================== 8. SCANLINE FOOTER ======================== -->
+    <footer id="footer" data-polarity="dark" class="relative min-h-screen flex flex-col justify-between bg-[#040508] text-white pt-28 pb-8 px-5 sm:px-8 lg:px-10 overflow-hidden">
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0" style="background: radial-gradient(ellipse 70% 50% at 72% 65%, rgba(255,255,255,0.045) 0%, rgba(4,5,8,0.96) 72%);"></div>
+
+      <div class="relative z-10 max-w-6xl mx-auto w-full flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between font-mono text-[10px] sm:text-[11px] tracking-[0.12em] uppercase text-white/60 pb-8">
+            <span>MULAI BERBAGI NILAI BARANG SECOND.</span>
+            <span class="tabular-nums">WIB → <span id="wib-clock">--:--</span></span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-10 items-end pb-14 border-b border-white/10">
+            <h2 class="text-[42px] sm:text-[62px] lg:text-[72px] leading-[0.98] tracking-[-0.045em] font-normal text-[#f2f3f5]">
+              Siap jual atau temukan<br />barang incaranmu?
+            </h2>
+
+            <div class="flex flex-col gap-5 lg:ml-auto lg:w-[290px]">
+              <button type="button" data-open-sell class="mono-link text-white w-full cursor-pointer">
+                <span>MULAI JUAL BARANG</span><span class="mono-arrow">→</span>
+              </button>
+              <button type="button" data-scroll="#katalog" class="mono-link text-white/85 hover:text-white w-full cursor-pointer">
+                <span>JELAJAHI KATALOG TERBARU</span><span class="mono-arrow">→</span>
+              </button>
+              <a id="footer-login-link" href="./login.html" data-login-nav class="mono-link text-white/75 hover:text-white w-full">
+                <span>MASUK / DAFTAR AKUN</span><span class="mono-arrow">→</span>
+              </a>
+              <a id="footer-dash-link" href="./dashboard.html" data-dashboard-nav class="hidden mono-link text-[#2dd4bf] hover:text-white w-full">
+                <span>BUKA DASHBOARD USER</span><span class="mono-arrow">→</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="py-10 grid grid-cols-1 sm:grid-cols-3 gap-8 items-start text-[13px]">
+            <div class="flex flex-col gap-5">
+              <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-white/50">©SECOND® 2026</span>
+              <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-white/60">
+                GERAKKAN KURSOR DI GARIS BAWAH.
+              </span>
+            </div>
+
+            <div>
+              <div class="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45 mb-3">DUKUNGAN &amp; KEMITRAAN</div>
+              <div class="space-y-1.5 text-white/85">
+                <div><span class="text-white/45 mr-2 font-mono text-[11px]">E.</span>halo@second.id</div>
+                <div><span class="text-white/45 mr-2 font-mono text-[11px]">P.</span>+62 812-0000-2026</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45 mb-3">SOSIAL &amp; KOMUNITAS</div>
+              <div class="grid grid-cols-2 gap-y-1.5 gap-x-6 text-white/85">
+                <a href="#katalog" class="hover:text-[#ff4b2f]">Instagram</a>
+                <a href="#katalog" class="hover:text-[#ff4b2f]">TikTok</a>
+                <a href="#ekosistem" class="hover:text-[#ff4b2f]">X / Twitter</a>
+                <a href="#ekosistem" class="hover:text-[#ff4b2f]">YouTube</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="scanline-wrap" class="mt-4 w-full cursor-crosshair">
+          <canvas id="scanline-canvas" class="w-full block"></canvas>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ======================== MODAL: NEGO & ESCROW ======================== -->
+  <div id="nego-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div id="nego-modal-card" class="w-full max-w-2xl rounded-2xl bg-[#111214] text-white border border-white/15 overflow-hidden shadow-2xl"></div>
+  </div>
+
+  <!-- ======================== MODAL: PASANG IKLAN ======================== -->
+  <div id="sell-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#e6e4e2] text-[#111214] p-6 sm:p-7 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-black/10">
+        <div>
+          <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#d9432b]">WEB USER → SYNC APP PENGELOLA</span>
+          <h3 class="text-[26px] tracking-[-0.03em] font-medium leading-tight mt-1">Pasang iklan barang second</h3>
+        </div>
+        <button type="button" id="btn-close-sell" class="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="sell-modal-body" class="mt-5"></div>
+    </div>
+  </div>
+
+  <!-- ======================== DRAWER: KERANJANG ======================== -->
+  <div id="cart-drawer" class="hidden fixed inset-0 z-[85] bg-black/65 backdrop-blur-xs flex justify-end">
+    <aside id="cart-drawer-panel" onclick="event.stopPropagation()" class="w-full max-w-[440px] h-full bg-[#111317] text-white border-l border-white/10 p-6 flex flex-col justify-between shadow-2xl"></aside>
+  </div>
+  <div id="cart-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[95] px-4 py-2.5 rounded-full bg-[#111317] text-white border border-white/15 shadow-2xl text-[12.5px] font-medium flex items-center gap-2.5">
+    <span id="cart-toast-msg"></span>
+    <button type="button" id="cart-toast-open" class="text-[#ff6b52] hover:underline font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer">Buka</button>
+  </div>
+
+  <script>
+    (function () {
+      const sound = { tick() {}, pluck() {}, blast() {} };
+
+      /* ---------------- DATA ---------------- */
+      const rupiah = (n) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+
+      const FEATURED = [
+        { id: "lst-01", title: "Fujifilm X100V Silver + Headphone Studio", category: "Elektronik", price: 18500000, minOffer: 16800000, condition: "Seperti Baru", city: "Jakarta Selatan", seller: "Rama Pratama", summary: "Shutter count di bawah 3.200, lensa bersih tanpa jamur, lengkap dus, charger original, dan bonus strap kulit.", conditionNotes: "Body 98% mulus. Hanya goresan mikro tipis di dasar tripod mount.", image: "./web/public/images/camera-dark.jpg", tag: "VERIFIED CURATION" },
+        { id: "lst-02", title: "Jaket Kulit Vintage Calfskin & Tote Minimalis", category: "Fashion", price: 2450000, minOffer: 2100000, condition: "Sangat Baik", city: "Bandung", seller: "Nadia Putri", summary: "Kulit asli patinated rapi ukuran L, resleting YKK solid, sudah dibersihkan profesional dan siap pakai.", conditionNotes: "Tekstur kulit natural melunak, tidak ada sobek atau bau apek.", image: "./web/public/images/fashion-spotlight.jpg", tag: "PRELOVED ARCHIVE" },
+        { id: "lst-03", title: "Kursi Lounge Mid-Century Walnut & Bouclé", category: "Furnitur", price: 4900000, minOffer: 4300000, condition: "Sangat Baik", city: "Surabaya", seller: "Sinta Wijaya", summary: "Rangka kayu walnut solid tanpa goyang, kain bouclé krem baru di-steam clean, cocok untuk ruang baca minimalis.", conditionNotes: "Pemakaian indoor studio 1 tahun, tanpa noda permanen.", image: "./web/public/images/furniture-sunlit.jpg", tag: "INTERIOR OBJECT" },
+        { id: "lst-04", title: "Turntable Vinyl Brushed Aluminum & Speaker", category: "Hobi", price: 6200000, minOffer: 5600000, condition: "Seperti Baru", city: "Yogyakarta", seller: "Dimas Saputra", summary: "Belt-drive presisi dengan cartridge Audio-Technica baru, output jernih, termasuk sepasang speaker aktif walnut.", conditionNotes: "Fungsi 100% normal, tutup akrilik bening dengan bekas lap tipis.", image: "./web/public/images/audio-desk.jpg", tag: "ANALOG AUDIO" },
+        { id: "lst-05", title: "Helm Full-Face Carbon Matte & Intercom Kit", category: "Otomotif", price: 3450000, minOffer: 3100000, condition: "Sangat Baik", city: "Bekasi", seller: "Arya Pratama", summary: "Shell carbon ringan ukuran M/L, visor iridium bening bebas baret, busa baru dicuci bersih, bonus intercom terpasang.", conditionNotes: "Pemakaian touring 4 kali, tidak pernah jatuh, dus dan sarung asli lengkap.", image: "./web/public/images/stone-monolith.jpg", tag: "OTOMOTIF" },
+        { id: "lst-06", title: "Sepatu Lari Carbon Plate & Training Kit", category: "Olahraga", price: 1850000, minOffer: 1650000, condition: "Seperti Baru", city: "Jakarta Barat", seller: "Bima Santoso", summary: "Size 42, baru dipakai 35 km di track lari, outsole masih tebal dan responsif, lengkap box original.", conditionNotes: "Upper bersih tanpa sobek, insole original masih empuk.", image: "./web/public/images/sneakers-blinds.jpg", tag: "OLAHRAGA" },
+        { id: "lst-07", title: "Arloji Chronograph Vintage Matte Edition", category: "Koleksi", price: 3750000, minOffer: 3400000, condition: "Seperti Baru", city: "Jakarta Pusat", seller: "Fajar Nugroho", summary: "Seri kolektor dial matte basalt dengan kaca safir bebas gores, akurasi terjaga, lengkap box kayu & kartu garansi.", conditionNotes: "Case mulus 98%, strap kulit cadangan belum pernah dipakai.", image: "./web/public/images/watch-stone.jpg", tag: "KOLEKSI" },
+      ];
+
+      const CURATED = [
+        { id: "cm-01", title: "Rangefinder 35mm & Audio Rig", category: "Elektronik", price: 18500000, minOffer: 16800000, condition: "Seperti Baru", city: "Jakarta Selatan", seller: "Rama Pratama", conditionNotes: "Optik bersih, fungsi tombol 100% responsif.", image: "./web/public/images/camera-dark.jpg", tag: "ELEKTRONIK" },
+        { id: "cm-02", title: "Mid-Century Walnut Lounge", category: "Furnitur", price: 4900000, minOffer: 4300000, condition: "Sangat Baik", city: "Surabaya", seller: "Sinta Wijaya", conditionNotes: "Konstruksi kokoh, kain bersih terawat.", image: "./web/public/images/furniture-sunlit.jpg", tag: "FURNITUR" },
+        { id: "cm-03", title: "Archive Black Leather Edition", category: "Fashion", price: 2450000, minOffer: 2100000, condition: "Sangat Baik", city: "Bandung", seller: "Nadia Putri", conditionNotes: "Patina natural, lining dalam mulus.", image: "./web/public/images/fashion-spotlight.jpg", tag: "FASHION" },
+        { id: "cm-04", title: "Mechanical Chronograph Matte", category: "Fashion", price: 3750000, minOffer: 3400000, condition: "Seperti Baru", city: "Jakarta Pusat", seller: "Fajar Nugroho", conditionNotes: "Akurasi mesin terjaga, kaca safir bebas gores.", image: "./web/public/images/watch-stone.jpg", tag: "AKSESORIS" },
+        { id: "cm-05", title: "Custom Aluminum 65% & Retro Handheld", category: "Elektronik", price: 2950000, minOffer: 2600000, condition: "Seperti Baru", city: "Tangerang", seller: "Kevin Halim", conditionNotes: "Switch terlubrikasi rapi, baterai handheld sehat.", image: "./web/public/images/keyboard-retro.jpg", tag: "GADGET" },
+        { id: "cm-06", title: "Aluminum Turntable & Walnut Monitor", category: "Hobi", price: 6200000, minOffer: 5600000, condition: "Sangat Baik", city: "Yogyakarta", seller: "Dimas Saputra", conditionNotes: "Jarum baru diganti, kelengkapan kabel original.", image: "./web/public/images/audio-desk.jpg", tag: "HOBI & AUDIO" },
+      ];
+
+      const PILLARS = [
+        { index: "01", title: "Chat & Nego Langsung", subtitle: "OFFER ENGINE TERINTEGRASI", desc: "Kirim kartu tawaran langsung di ruang chat. Begitu penjual menyetujui, harga deal otomatis terkunci khusus untukmu menuju checkout.", side: "left" },
+        { index: "02", title: "Rekening Bersama (Escrow)", subtitle: "DOUBLE-ENTRY LEDGER", desc: "Dana pembayaran ditahan aman di escrow hingga paket tiba dan sesuai deskripsi. Mendukung alur retur 3×24 jam serta refund transparan.", side: "right" },
+        { index: "03", title: "Kurasi App Pengelola", subtitle: "PRE-MODERATION REAL-TIME", desc: "Setiap iklan barang second diverifikasi petugas lewat App Pengelola sebelum tayang di Web User—memangkas spam, barang terlarang, dan penipuan.", side: "left" },
+        { index: "04", title: "Pelacakan Anti-Resi Palsu", subtitle: "SIGNED COURIER WEBHOOK", desc: "Nomor resi terintegrasi dengan agregator kurir dan deteksi resi ganda. Jika paket macet > 48 jam, tiket eskalasi otomatis masuk ke App Petugas.", side: "right" },
+        { index: "05", title: "Dual-Control & Audit Log", subtitle: "KEAMANAN TINGKAT OPERASIONAL", desc: "Sengketa bernilai besar dan pencairan dana penjual memakai persetujuan maker-checker serta audit trail permanen di App Pengelola.", side: "left" },
+      ];
+
+      const STORIES = [
+        { name: "RAMA PRATAMA", role: "Kolektor Kamera Analog", city: "Jakarta Selatan", quote: "Biasanya beli kamera second di medsos selalu deg-degan soal kondisi lensa dan transfer langsung. Di Second, saya bisa nego langsung di chat, harga deal langsung masuk checkout escrow, dan foto minus wajib kelihatan dari awal.", tx: "Terjual 14 unit • Rating 5.0" },
+        { name: "NADIA PUTRI", role: "Penjual Preloved & Thrift", city: "Bandung", quote: "Pre-moderation dari tim petugas bikin katalognya bersih banget dari akun spam. Pembeli jauh lebih percaya buat checkout karena tahu barangnya dicek dulu dan rekening bersama menjaga kedua belah pihak.", tx: "Terjual 48 unit • KYC Terverifikasi" },
+        { name: "DIMAS SAPUTRA", role: "Penggemar Audio & Vinyl", city: "Yogyakarta", quote: "Pernah terima speaker yang ternyata bermasalah di kanal kanan. Proses komplain di detik-detik akhir langsung membekukan dana, tim CS di App Pengelola cek video unboxing dengan cepat, dan alur returnya jelas tanpa drama.", tx: "9 transaksi aman • Dispute selesai < 24 jam" },
+        { name: "SINTA WIJAYA", role: "Desainer Interior", city: "Surabaya", quote: "Cari furnitur mid-century preloved sekarang nggak perlu pindah-pindah aplikasi. Filter kondisi, dimensi paket, dan kalkulasi ongkir langsung rapi sebelum bayar.", tx: "12 pembelian • 6 penjualan" },
+        { name: "FAJAR NUGROHO", role: "Kolektor Jam & Gadget", city: "Jakarta Pusat", quote: "Paling suka fitur kunci stok 30 menit pas checkout dan pencairan saldo yang rapi. Mutasi escrow transparan banget, jadi gampang pantau barang mana yang sudah cair.", tx: "21 transaksi • KYC Terverifikasi" },
+      ];
+
+      /* ---------------- SESSION BADGE, SHARED SECOND STORE & PERSISTENT CART ---------------- */
+      const TRANSACTION_FEE = 500;
+      const POSTING_FEE = 1000;
+      const DELIVERY_TAX_FEE = 10000;
+      const CART_KEY = "second_cart_items";
+      const SOLD_KEY = "second_sold_items";
+      const LISTINGS_KEY = "second_user_listings";
+      const THREADS_KEY = "second_threads";
+      const ORDERS_KEY = "second_orders";
+      const LEDGER_KEY = "second_ledger";
+      const BALANCE_KEY = "second_balance";
+      const SAVED_KEY = "second_saved_ids";
+      const TARGET_KEY = "second_dashboard_target";
+      const DEFAULT_BALANCE = 7215000;
+      const DELIVERY_COURIERS = ["J&T", "SiCepat", "JNE", "AnterAja"];
+      const COURIER_FEES = { "J&T": 25000, SiCepat: 24000, JNE: 28000, AnterAja: 22000 };
+      function calcDeliveryTotals(method, courier, count, subtotal) {
+        const isMeetup = method === "meetup";
+        const n = Math.max(0, count || 0);
+        const shipEach = isMeetup ? 0 : (COURIER_FEES[courier] || COURIER_FEES["J&T"]);
+        const taxEach = isMeetup ? 0 : DELIVERY_TAX_FEE;
+        const shipTotal = n * shipEach;
+        const taxTotal = n * taxEach;
+        const feeTotal = n * TRANSACTION_FEE;
+        return { isMeetup, shipEach, taxEach, shipTotal, taxTotal, feeTotal, grandTotal: subtotal + shipTotal + taxTotal + feeTotal };
+      }
+      const normTitle = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const DEFAULT_SOLD = {
+        ids: ["cm-05"],
+        titles: [normTitle("Custom Aluminum 65% & Retro Handheld"), normTitle("Custom Aluminum 65% Keyboard")],
+      };
+      const DEFAULT_LISTINGS = [
+        { id: "sl-01", title: "Fujifilm X100V Silver + Headphone Studio", category: "Elektronik", condition: "Seperti Baru", price: 18500000, netPrice: 17500000, status: "ACTIVE", views: 412, offersCount: 2, negotiable: true, city: "Jakarta Selatan", image: "./web/public/images/camera-dark.jpg", updatedAt: "12 menit lalu" },
+        { id: "sl-02", title: "Jaket Kulit Vintage Calfskin & Tote Minimalis", category: "Fashion", condition: "Sangat Baik", price: 2450000, netPrice: 2200000, status: "RESERVED", views: 289, offersCount: 1, negotiable: true, city: "Bandung", image: "./web/public/images/fashion-spotlight.jpg", updatedAt: "34 menit lalu" },
+        { id: "sl-03", title: "Kursi Lounge Mid-Century Walnut & Bouclé", category: "Furnitur", condition: "Sangat Baik", price: 4900000, netPrice: 4600000, status: "ACTIVE", views: 198, offersCount: 1, negotiable: true, city: "Surabaya", image: "./web/public/images/furniture-sunlit.jpg", updatedAt: "2 jam lalu" },
+        { id: "sl-04", title: "Mechanical Chronograph Matte Basalt Edition", category: "Fashion", condition: "Seperti Baru", price: 3750000, netPrice: 3500000, status: "PENDING_REVIEW", views: 0, offersCount: 0, negotiable: true, city: "Jakarta Pusat", image: "./web/public/images/watch-stone.jpg", updatedAt: "Baru dikirim • SLA < 30m" },
+        { id: "sl-06", title: "Aluminum Turntable & Walnut Monitor", category: "Hobi", condition: "Sangat Baik", price: 6200000, netPrice: 5800000, status: "ACTIVE", views: 241, offersCount: 1, negotiable: true, city: "Yogyakarta", image: "./web/public/images/audio-desk.jpg", updatedAt: "3 jam lalu" },
+      ];
+      const DEFAULT_ORDERS = [
+        { id: "ord-01", code: "SCD-2026-8841", role: "buyer", itemTitle: "Custom Aluminum 65% & Retro Handheld", itemImage: "./web/public/images/keyboard-retro.jpg", counterparty: "Kevin Halim", city: "Tangerang", amount: 2950000, shippingFee: 32000, taxFee: DELIVERY_TAX_FEE, platformFee: TRANSACTION_FEE, fee: TRANSACTION_FEE, courier: "SiCepat REG", awb: "SCP-00498217402", stage: "DELIVERED", escrowStatus: "HELD", updatedAt: "Tiba hari ini 14:15 WIB", autoCompleteHint: "Auto-selesai H+2 jika tidak ada komplain" },
+        { id: "ord-02", code: "SCD-2026-8837", role: "seller", itemTitle: "Jaket Kulit Vintage Calfskin & Tote Minimalis", itemImage: "./web/public/images/fashion-spotlight.jpg", counterparty: "Nadia Putri", city: "Bandung", amount: 2450000, shippingFee: 24000, taxFee: DELIVERY_TAX_FEE, platformFee: TRANSACTION_FEE, fee: TRANSACTION_FEE, courier: "JNE YES", awb: "MENUNGGU PICKUP", stage: "PAID_IN_ESCROW", escrowStatus: "HELD", updatedAt: "Dibayar QRIS 34 menit lalu", autoCompleteHint: "Batas kirim penjual: 47 jam tersisa" },
+        { id: "ord-03", code: "SCD-2026-8812", role: "seller", itemTitle: "Aluminum Turntable & Walnut Monitor", itemImage: "./web/public/images/audio-desk.jpg", counterparty: "Dimas Saputra", city: "Yogyakarta", amount: 5850000, shippingFee: 68000, taxFee: DELIVERY_TAX_FEE, platformFee: TRANSACTION_FEE, fee: TRANSACTION_FEE, courier: "JNE Cargo", awb: "JNE-9910482716", stage: "SHIPPED", escrowStatus: "HELD", updatedAt: "Transit Hub Semarang • Webhook terverifikasi", autoCompleteHint: "Estimasi tiba besok sore" },
+        { id: "ord-04", code: "SCD-2026-8790", role: "seller", itemTitle: "Rangefinder 35mm Vintage Lens Kit", itemImage: "./web/public/images/camera-dark.jpg", counterparty: "Fajar Nugroho", city: "Jakarta Pusat", amount: 7400000, shippingFee: 28000, taxFee: DELIVERY_TAX_FEE, platformFee: TRANSACTION_FEE, fee: TRANSACTION_FEE, courier: "AnterAja SameDay", awb: "ANT-7782910455", stage: "COMPLETED", escrowStatus: "RELEASED", updatedAt: "Selesai kemarin • Dana cair ke saldo", autoCompleteHint: "Escrow telah dilepas ke dompet penjual" },
+      ];
+      const DEFAULT_THREADS = [
+        { id: "neg-01", buyerName: "Raka Pratama", buyerCity: "Jakarta Selatan", listingTitle: "Fujifilm X100V Silver + Headphone Studio", listingPrice: 18500000, netPrice: 17500000, listingImage: "./web/public/images/camera-dark.jpg", unread: true, offerAmount: 17400000, offerState: "PENDING", messages: [{ id: "m1", sender: "buyer", text: "Halo kak, untuk Fujifilm X100V-nya shutter count aman ya? Lensa bebas jamur?", time: "16:42" }, { id: "m2", sender: "seller", text: "Aman banget kak, SC di bawah 3.200 dan selalu simpan di dry box. Lengkap dus + charger ori. Harga net saya Rp 17.500.000 ya.", time: "16:45", offerAmount: 17500000, isNetPrice: true }, { id: "m3", sender: "buyer", text: "Mantap! Kalau saya tawar di Rp 17.400.000 langsung checkout escrow malam ini boleh kak?", time: "16:48", offerAmount: 17400000, offerState: "PENDING" }] },
+        { id: "neg-02", buyerName: "Sinta Wijaya", buyerCity: "Surabaya", listingTitle: "Kursi Lounge Mid-Century Walnut & Bouclé", listingPrice: 4900000, netPrice: 4600000, listingImage: "./web/public/images/furniture-sunlit.jpg", unread: true, offerAmount: 4500000, offerState: "PENDING", messages: [{ id: "m4", sender: "buyer", text: "Kak, rangka walnutnya solid tanpa bunyi kan? Boleh nego ke 4,5 juta?", time: "15:10", offerAmount: 4500000, offerState: "PENDING" }] },
+        { id: "neg-03", buyerName: "Dimas Saputra", buyerCity: "Yogyakarta", listingTitle: "Aluminum Turntable & Walnut Monitor", listingPrice: 6200000, netPrice: 5800000, listingImage: "./web/public/images/audio-desk.jpg", unread: false, offerAmount: 5850000, offerState: "ACCEPTED", messages: [{ id: "m5", sender: "buyer", text: "Boleh 5,85 juta sekalian kabel RCA bawaannya kak?", time: "11:20", offerAmount: 5850000, offerState: "ACCEPTED" }, { id: "m6", sender: "system", text: "Harga kesepakatan Rp 5.850.000 disetujui & terkunci 24 jam menuju checkout escrow (potongan transaksi Rp 500).", time: "11:24" }] },
+      ];
+      const DEFAULT_LEDGER = [
+        { id: "lg-01", date: "07 Des • 14:15", title: "Penahanan Escrow Pembelian Keyboard 65%", orderCode: "SCD-2026-8841", type: "ESCROW_HOLD", amount: -2950000, status: "HELD" },
+        { id: "lg-02", date: "07 Des • 13:40", title: "Dana Masuk Escrow — Jaket Kulit Vintage", orderCode: "SCD-2026-8837", type: "ESCROW_HOLD", amount: 2450000, status: "HELD" },
+        { id: "lg-03", date: "06 Des • 19:08", title: "Pelepasan Escrow — Rangefinder Lens Kit", orderCode: "SCD-2026-8790", type: "ESCROW_RELEASE", amount: 7400000, status: "SETTLED" },
+        { id: "lg-04", date: "06 Des • 19:08", title: "Potongan Transaksi (Rp 500)", orderCode: "SCD-2026-8790", type: "PLATFORM_FEE", amount: -TRANSACTION_FEE, status: "SETTLED" },
+        { id: "lg-04b", date: "06 Des • 11:05", title: "Potongan Posting Iklan — Mechanical Chronograph", orderCode: "POST-404", type: "LISTING_FEE", amount: -POSTING_FEE, status: "SETTLED" },
+        { id: "lg-05", date: "05 Des • 10:22", title: "Pencairan Saldo ke BCA •••• 8821", orderCode: "PAYOUT-319", type: "PAYOUT", amount: -4500000, status: "SETTLED" },
+      ];
+
+      function readJsonStore(key, fallback) {
+        const copyFallback = () => {
+          try { return JSON.parse(JSON.stringify(fallback)); } catch { return fallback; }
+        };
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return copyFallback();
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(fallback) && !Array.isArray(parsed)) return copyFallback();
+          return parsed ?? copyFallback();
+        } catch { return copyFallback(); }
+      }
+      function writeJsonStore(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      }
+      function readBalance() {
+        try {
+          const raw = localStorage.getItem(BALANCE_KEY);
+          if (raw === null) return DEFAULT_BALANCE;
+          const n = Number(raw);
+          return Number.isFinite(n) && n >= 0 ? n : DEFAULT_BALANCE;
+        } catch { return DEFAULT_BALANCE; }
+      }
+      function writeBalance(n) {
+        try { localStorage.setItem(BALANCE_KEY, String(Math.max(0, Math.round(n)))); } catch {}
+      }
+      function readSavedIds() {
+        const res = readJsonStore(SAVED_KEY, ["lst-01", "lst-03"]);
+        return Array.isArray(res) ? res : ["lst-01", "lst-03"];
+      }
+      function writeSavedIds(ids) {
+        writeJsonStore(SAVED_KEY, Array.from(new Set(ids)));
+      }
+      function setDashboardTarget(target) {
+        try { sessionStorage.setItem(TARGET_KEY, JSON.stringify(target || {})); } catch {}
+      }
+      function readAuthUser() {
+        try {
+          const raw = localStorage.getItem("bekas_user_session");
+          if (!raw) return null;
+          const p = JSON.parse(raw);
+          return p && (p.username || p.name) ? { name: p.name || p.username, username: p.username || "member.second", city: p.city || "Jakarta Selatan" } : null;
+        } catch { return null; }
+      }
+      function compressPhotoFile(file, maxW = 1200, quality = 0.84) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error("Gagal membaca file foto."));
+          reader.onload = () => {
+            if (typeof reader.result !== "string") { reject(new Error("Format foto tidak valid.")); return; }
+            const img = new Image();
+            img.onerror = () => resolve({ dataUrl: reader.result, sizeKb: Math.max(1, Math.round(file.size / 1024)) });
+            img.onload = () => {
+              const scale = img.width > maxW ? maxW / img.width : 1;
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              const ctx = canvas.getContext("2d");
+              if (!ctx) { resolve({ dataUrl: reader.result, sizeKb: Math.max(1, Math.round(file.size / 1024)) }); return; }
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL("image/jpeg", quality);
+              const sizeKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+              resolve({ dataUrl, sizeKb });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function normalizeSoldRegistry(reg = {}) {
+        return {
+          ids: Array.from(new Set([...DEFAULT_SOLD.ids, ...(Array.isArray(reg.ids) ? reg.ids : [])])),
+          titles: Array.from(new Set([...DEFAULT_SOLD.titles, ...(Array.isArray(reg.titles) ? reg.titles.map(normTitle) : [])])),
+        };
+      }
+      let soldReg = (() => {
+        try {
+          const r = JSON.parse(localStorage.getItem(SOLD_KEY) || "{}");
+          return normalizeSoldRegistry(r);
+        } catch { return normalizeSoldRegistry(); }
+      })();
+      let savedIds = readSavedIds();
+      function isSoldItem(item) {
+        if (!item) return false;
+        if (item.id && soldReg.ids.includes(item.id)) return true;
+        const nt = normTitle(item.title);
+        return !!(nt && soldReg.titles.includes(nt));
+      }
+      let refreshCuratedMotion = null;
+      function markSoldEntries(entries) {
+        if (!entries || !entries.length) return;
+        const idSet = new Set(soldReg.ids);
+        const titleSet = new Set(soldReg.titles);
+        entries.forEach((e) => {
+          if (e.id) idSet.add(e.id);
+          const nt = normTitle(e.title);
+          if (nt) titleSet.add(nt);
+        });
+        soldReg = { ids: Array.from(idSet), titles: Array.from(titleSet) };
+        try { localStorage.setItem(SOLD_KEY, JSON.stringify(soldReg)); } catch {}
+        const listings = readJsonStore(LISTINGS_KEY, DEFAULT_LISTINGS).filter((x) => !isSoldItem(x));
+        writeJsonStore(LISTINGS_KEY, listings);
+        const threads = readJsonStore(THREADS_KEY, DEFAULT_THREADS).filter((t) => !(titleSet.has(normTitle(t.listingTitle)) && t.offerState !== "ACCEPTED"));
+        writeJsonStore(THREADS_KEY, threads);
+        savedIds = savedIds.filter((id) => !idSet.has(id));
+        writeSavedIds(savedIds);
+        cartItems = cartItems.filter((x) => !isSoldItem(x));
+        saveCart();
+        if (typeof renderShowcase === "function") renderShowcase();
+        if (typeof refreshCuratedMotion === "function") refreshCuratedMotion();
+      }
+      function getAvailableCatalog() {
+        const u = readAuthUser();
+        const userListings = readJsonStore(LISTINGS_KEY, DEFAULT_LISTINGS);
+        const customIds = new Set(FEATURED.map((f) => f.id));
+        const seenTitles = new Set();
+        const userItems = [];
+        userListings.forEach((l) => {
+          if (!l || l.status !== "ACTIVE" || isSoldItem(l)) return;
+          const nt = normTitle(l.title);
+          if (seenTitles.has(nt)) return;
+          const matchesSeeded = FEATURED.some((f) => normTitle(f.title) === nt);
+          if (matchesSeeded && String(l.id).startsWith("sl-") && Number(l.id.slice(3)) <= 9) return;
+          seenTitles.add(nt);
+          if (customIds.has(l.id)) return;
+          userItems.push({
+            id: l.id,
+            title: l.title,
+            category: l.category || "Elektronik",
+            price: l.price,
+            minOffer: l.netPrice || Math.round(l.price * 0.9),
+            condition: l.condition || "Sangat Baik",
+            city: l.city || u?.city || "Jakarta Selatan",
+            seller: u?.name || "Toko Kamu",
+            summary: l.negotiable === false
+              ? "Iklan aktif terbaru (Harga Pas) • siap langsung checkout aman via escrow."
+              : "Iklan aktif terbaru • siap dinego lewat chat atau langsung checkout dengan escrow aman.",
+            conditionNotes: "Foto asli dilampirkan langsung oleh penjual saat penayangan iklan.",
+            image: l.image || "./web/public/images/camera-dark.jpg",
+            tag: ((l.category || "BARU").toUpperCase()) + " • IKLANMU",
+          });
+        });
+        const baseItems = FEATURED.filter((f) => !isSoldItem(f) && !seenTitles.has(normTitle(f.title)));
+        return [...userItems, ...baseItems];
+      }
+      function upsertNegoThread({ item, offer, messages, offerState }) {
+        const threads = readJsonStore(THREADS_KEY, DEFAULT_THREADS);
+        const u = readAuthUser();
+        const nt = normTitle(item.title);
+        const idx = threads.findIndex((t) => normTitle(t.listingTitle) === nt);
+        const nextId = idx >= 0 ? threads[idx].id : "t-" + Date.now();
+        const baseTs = Date.now();
+        const mappedMsgs = (messages && messages.length ? messages : [{ sender: "buyer", text: `Halo kak, boleh nego di ${rupiah(offer)}?`, offerAmount: offer }]).map((m, i) => ({ id: m.id || `msg-${baseTs}-${i}`, time: m.time || new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), ...m }));
+        const threadObj = {
+          id: nextId,
+          buyerName: u ? `${u.name} (Kamu)` : item.seller || "Pembeli SECOND",
+          buyerCity: u?.city || item.city || "Jakarta Selatan",
+          listingTitle: item.title,
+          listingPrice: item.price,
+          netPrice: item.minOffer,
+          listingImage: item.image,
+          unread: offerState === "PENDING",
+          offerAmount: offer,
+          offerState: offerState || "PENDING",
+          messages: mappedMsgs,
+        };
+        if (idx >= 0) threads[idx] = threadObj;
+        else threads.unshift(threadObj);
+        writeJsonStore(THREADS_KEY, threads);
+        return nextId;
+      }
+      function publishListingToStore({ title, category, condition, price, netPrice, negotiable, image }) {
+        const bal = readBalance();
+        if (bal < POSTING_FEE) {
+          return { ok: false, error: `Saldo dompet (${rupiah(bal)}) belum cukup untuk biaya posting ${rupiah(POSTING_FEE)}.` };
+        }
+        const u = readAuthUser();
+        const listings = readJsonStore(LISTINGS_KEY, DEFAULT_LISTINGS);
+        const ledger = readJsonStore(LEDGER_KEY, DEFAULT_LEDGER);
+        const listing = {
+          id: "sl-" + Date.now(),
+          title,
+          category,
+          condition,
+          price,
+          netPrice,
+          status: "ACTIVE",
+          views: 1,
+          offersCount: 0,
+          negotiable,
+          city: u?.city || "Jakarta Selatan",
+          image,
+          updatedAt: "Baru tayang",
+        };
+        listings.unshift(listing);
+        const newBal = bal - POSTING_FEE;
+        ledger.unshift({ id: "l-post-" + Date.now(), date: "Hari ini", title: `Potongan Posting Iklan — ${title}`, amount: -POSTING_FEE });
+        writeJsonStore(LISTINGS_KEY, listings);
+        writeJsonStore(LEDGER_KEY, ledger);
+        writeBalance(newBal);
+        if (typeof renderShowcase === "function") renderShowcase();
+        return { ok: true, listing, newBalance: newBal };
+      }
+      function checkoutItemsToStore({ items, method, payment, courier, meetupPlace }) {
+        if (!items || !items.length) return { ok: false, error: "Pilih minimal 1 barang untuk checkout." };
+        const sub = items.reduce((s, x) => s + (x.finalAmount ?? x.price), 0);
+        const { isMeetup, shipEach, taxEach, grandTotal: total } = calcDeliveryTotals(method, courier, items.length, sub);
+        const bal = readBalance();
+        if (payment === "saldo" && bal < total) {
+          return { ok: false, error: `Saldo dompet (${rupiah(bal)}) tidak cukup untuk total ${rupiah(total)}. Pilih QRIS atau Transfer VA.` };
+        }
+        const orders = readJsonStore(ORDERS_KEY, DEFAULT_ORDERS);
+        const ledger = readJsonStore(LEDGER_KEY, DEFAULT_LEDGER);
+        const payLabel = payment === "saldo" ? "Saldo Dompet" : (payment === "va" ? "Transfer VA" : "QRIS");
+        const orderCodes = [];
+        items.forEach((x, idx) => {
+          const code = "SCD-" + Math.floor(8900 + Math.random() * 999);
+          orderCodes.push(code);
+          const amount = x.finalAmount ?? x.price;
+          orders.unshift({
+            id: "o-" + Date.now() + "-" + idx,
+            code,
+            role: "buyer",
+            itemTitle: x.title,
+            itemImage: x.image,
+            counterparty: x.seller || "Penjual SECOND",
+            city: x.city || readAuthUser()?.city || "Jakarta Selatan",
+            amount,
+            shippingFee: shipEach,
+            taxFee: taxEach,
+            platformFee: TRANSACTION_FEE,
+            fee: TRANSACTION_FEE,
+            fulfillmentMethod: method,
+            meetupLocation: isMeetup ? meetupPlace : undefined,
+            courier: isMeetup ? "Ketemuan (COD)" : courier,
+            awb: isMeetup ? meetupPlace : (x.note && x.note.trim() ? `Catatan: ${x.note.trim()}` : "Menunggu pickup"),
+            stage: isMeetup ? "DELIVERED" : "PAID_IN_ESCROW",
+            escrowStatus: "HELD",
+            updatedAt: isMeetup ? `Jadwal ketemuan · ${meetupPlace || "Hari ini"}` : `Dibayar via ${payLabel} (${courier})`,
+            autoCompleteHint: isMeetup
+              ? `Cek barang saat ketemuan • Pajak Rp 0 • Potongan ${rupiah(TRANSACTION_FEE)}`
+              : `Dana aman di escrow • Pajak pengiriman ${rupiah(taxEach)} + Potongan ${rupiah(TRANSACTION_FEE)}`,
+          });
+          ledger.unshift({
+            id: "l-chk-" + Date.now() + "-" + idx,
+            date: "Hari ini",
+            title: isMeetup
+              ? `Escrow Ketemuan (${payLabel}) — ${x.title}`
+              : `Escrow Delivery (${courier} · Pajak ${rupiah(taxEach)}) — ${x.title}`,
+            orderCode: code,
+            type: "ESCROW_HOLD",
+            amount: -(amount + shipEach + taxEach + TRANSACTION_FEE),
+            status: "HELD",
+          });
+        });
+        writeJsonStore(ORDERS_KEY, orders);
+        writeJsonStore(LEDGER_KEY, ledger);
+        if (payment === "saldo") writeBalance(bal - total);
+        const checkedOutTitles = new Set(items.map((item) => normTitle(item.title)));
+        const threads = readJsonStore(THREADS_KEY, DEFAULT_THREADS).map((thread) =>
+          checkedOutTitles.has(normTitle(thread.listingTitle))
+            ? { ...thread, unread: false, offerState: "ACCEPTED" }
+            : thread
+        );
+        writeJsonStore(THREADS_KEY, threads);
+        markSoldEntries(items.map((x) => ({ id: x.id, title: x.title })));
+        return { ok: true, orderCodes, total, newBalance: readBalance(), payLabel };
+      }
+      let cartItems = (() => {
+        try {
+          const r = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+          if (!Array.isArray(r)) return [];
+          return r.filter((x) => x && x.id && x.title && !isSoldItem(x)).map((x) => ({ ...x, selected: x.selected !== false, note: x.note || "" }));
+        } catch { return []; }
+      })();
+      let cartMethod = "delivery", cartCourier = "J&T", cartMeetup = "", cartPayment = "qris", cartReceipt = null, cartErr = "";
+      let cartToastTimer = null;
+      const cartDrawer = document.getElementById("cart-drawer");
+      const cartPanel = document.getElementById("cart-drawer-panel");
+      const cartBadge = document.getElementById("hdr-cart-badge");
+      const cartToastEl = document.getElementById("cart-toast");
+
+      function saveCart() {
+        try { localStorage.setItem(CART_KEY, JSON.stringify(cartItems)); } catch {}
+        updateCartBadge();
+      }
+      function updateCartBadge() {
+        if (!cartBadge) return;
+        const cnt = typeof hasActiveAccount === "function" && hasActiveAccount() ? cartItems.length : 0;
+        cartBadge.textContent = String(cnt);
+        cartBadge.classList.toggle("hidden", cnt === 0);
+      }
+      function showCartToast(msg) {
+        if (!cartToastEl) return;
+        document.getElementById("cart-toast-msg").textContent = msg;
+        cartToastEl.classList.remove("hidden");
+        clearTimeout(cartToastTimer);
+        cartToastTimer = setTimeout(() => cartToastEl.classList.add("hidden"), 2500);
+      }
+      function addToCart(item) {
+        if (!hasActiveAccount()) {
+          if (typeof closeNegoModal === "function") closeNegoModal();
+          try { sessionStorage.setItem("bekas_post_login_intent", "cart"); } catch {}
+          navigateWithShutter("./login.html?next=cart", "to-login");
+          return;
+        }
+        const exists = cartItems.some((x) => x.id === item.id);
+        if (exists) {
+          cartItems.forEach((x) => { if (x.id === item.id) x.selected = true; });
+          saveCart();
+          openCartDrawer();
+          showCartToast("Sudah ada di keranjang — membuka keranjang");
+          return;
+        }
+        cartItems.push({ ...item, selected: true, note: "" });
+        saveCart();
+        if (typeof renderShowcase === "function") renderShowcase();
+        showCartToast(`"${item.title}" masuk keranjang`);
+      }
+      function closeCartDrawer() {
+        cartDrawer?.classList.add("hidden");
+        cartReceipt = null;
+        if (typeof lenis !== "undefined") lenis.start();
+      }
+      function openCartDrawer() {
+        if (!hasActiveAccount()) {
+          if (typeof closeMenu === "function") closeMenu();
+          try { sessionStorage.setItem("bekas_post_login_intent", "cart"); } catch {}
+          navigateWithShutter("./login.html?next=cart", "to-login");
+          return;
+        }
+        if (!cartDrawer || !cartPanel) return;
+        if (typeof closeMenu === "function") closeMenu();
+        if (typeof lenis !== "undefined") lenis.stop();
+        cartDrawer.classList.remove("hidden");
+        renderCartDrawer();
+      }
+      function buildJourneySteps(order) {
+        const isMeetup = order.fulfillmentMethod === "meetup";
+        const stage = order.stage;
+        const c = order.courier || "Kurir";
+        if (isMeetup) {
+          const done = stage === "COMPLETED";
+          return [
+            { label: "Deal & Escrow", hint: "Dana ditahan", status: "done" },
+            { label: "Penjual Siapkan", hint: "Unit disiapkan", status: "done" },
+            { label: "Ketemuan COD", hint: order.meetupLocation || "Serah terima", status: done ? "done" : "current" },
+            { label: "Sampai Pembeli", hint: done ? "Diterima · Cair" : "Konfirmasi selesai", status: done ? "done" : "pending" },
+          ];
+        }
+        return [
+          { label: "Escrow Dibayar", hint: "Dana dikunci", status: "done" },
+          { label: "Penjual Kirim", hint: stage === "PAID_IN_ESCROW" ? `Serah ke ${c}` : `${c} menjemput`, status: stage === "PAID_IN_ESCROW" ? "current" : "done" },
+          { label: "Kurir Antar", hint: stage === "PAID_IN_ESCROW" ? "Menunggu pengiriman" : (order.awb || "Sedang diantar"), status: stage === "PAID_IN_ESCROW" ? "pending" : (stage === "SHIPPED" ? "current" : "done") },
+          { label: "Sampai Pembeli", hint: stage === "COMPLETED" ? "Diterima · Cair" : (stage === "DELIVERED" ? "Klik Terima Barang" : "Menunggu tiba"), status: stage === "COMPLETED" ? "done" : (stage === "DELIVERED" ? "current" : "pending") },
+        ];
+      }
+      function renderJourneyMini(steps) {
+        return `<div class="rounded-lg border border-white/10 bg-white/[0.03] p-3 text-left"><div class="font-mono text-[9.5px] uppercase tracking-[0.1em] text-white/55 mb-2">PROSES BARANG DARI PENJUAL → PEMBELI</div><div class="grid grid-cols-4 gap-1.5 text-[10px]">${steps.map((s, i) => `<div class="space-y-1"><div class="h-1 rounded-full ${s.status === "done" ? "bg-emerald-400" : s.status === "current" ? "bg-[#d9432b]" : "bg-white/15"}"></div><div class="font-medium leading-tight ${s.status === "done" ? "text-emerald-300" : s.status === "current" ? "text-[#ff6b52]" : "text-white/45"}">${i + 1}. ${s.label}</div></div>`).join("")}</div></div>`;
+      }
+      const escH = (s) => String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+      function renderCartDrawer() {
+        const sel = cartItems.filter((x) => x.selected !== false);
+        const allSel = cartItems.length > 0 && sel.length === cartItems.length;
+        const sub = sel.reduce((s, x) => s + x.price, 0);
+        const { isMeetup, shipTotal: ship, taxTotal: tax, feeTotal: fee, grandTotal: grand } = calcDeliveryTotals(cartMethod, cartCourier, sel.length, sub);
+        const loggedIn = hasActiveAccount();
+        const bal = readBalance();
+        const payOptions = loggedIn
+          ? [{ id: "qris", label: "QRIS" }, { id: "va", label: "Transfer VA" }, { id: "saldo", label: "Saldo Dompet" }]
+          : [{ id: "qris", label: "QRIS" }, { id: "va", label: "Transfer VA" }];
+        if (!loggedIn && cartPayment === "saldo") cartPayment = "qris";
+
+        cartPanel.innerHTML = `
+          <div class="shrink-0">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10">
+              <div>
+                <h2 class="font-display text-[24px] font-medium leading-none">Keranjang (${cartItems.length})</h2>
+                ${cartItems.length && !cartReceipt ? `<p class="text-[11.5px] mt-1 text-white/55">${sel.length} dari ${cartItems.length} barang dipilih</p>` : ""}
+              </div>
+              <button type="button" id="cd-close" class="w-8 h-8 rounded-full border border-white/15 hover:border-white/40 flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            ${cartItems.length && !cartReceipt ? `
+              <div class="py-2.5 border-b border-white/10 flex items-center justify-between text-[12px]">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none"><input id="cd-sel-all" type="checkbox" ${allSel ? "checked" : ""} class="accent-[#d9432b] w-4 h-4 cursor-pointer" /><span class="font-medium">Pilih Semua</span></label>
+                <button type="button" id="cd-clear" class="text-[11.5px] text-white/55 hover:text-[#ff6b52] cursor-pointer">Kosongkan</button>
+              </div>` : ""}
+          </div>
+          <div class="flex-1 min-h-0 overflow-y-auto pr-1">
+            ${cartReceipt ? `
+              <div class="py-10 px-3 text-center space-y-4">
+                <div class="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center mx-auto text-xl">✓</div>
+                <div class="space-y-1.5">
+                  <span class="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">${cartReceipt.method === "meetup" ? "DEAL KETEMUAN TERJADWAL" : "PESANAN ESCROW DIBUAT"}</span>
+                  <h3 class="text-[22px] font-medium">Checkout berhasil!</h3>
+                  <p class="text-[13px] text-white/65"><strong>${cartReceipt.count} barang</strong> total <strong class="text-white">${rupiah(cartReceipt.total)}</strong> (${cartReceipt.payLabel}) · ${cartReceipt.method === "meetup" ? `Ketemuan di ${escH(cartReceipt.detail)} · Pajak pengiriman Rp 0` : `Delivery via ${cartReceipt.detail} (termasuk pajak pengiriman ${rupiah(DELIVERY_TAX_FEE)} / transaksi)`}.</p>
+                  ${cartReceipt.orderCodes?.length ? `<div class="pt-1 font-mono text-[11px] text-emerald-300">Kode Pesanan: ${cartReceipt.orderCodes.join(", ")}</div>` : ""}
+                  <div class="pt-2">${renderJourneyMini(buildJourneySteps({ stage: cartReceipt.method === "meetup" ? "DELIVERED" : "PAID_IN_ESCROW", fulfillmentMethod: cartReceipt.method, courier: cartReceipt.detail, meetupLocation: cartReceipt.detail }))}</div>
+                </div>
+                <div class="flex flex-col gap-2 pt-2">
+                  <button type="button" id="cd-go-dash" class="w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13px] font-medium cursor-pointer">Lacak Pengiriman di Dashboard →</button>
+                  <button type="button" id="cd-continue" class="w-full h-10 rounded-full border border-white/15 text-[12.5px] font-medium cursor-pointer">Lanjut Belanja</button>
+                </div>
+              </div>` : cartItems.length === 0 ? `
+              <div class="py-14 px-4 text-center space-y-4">
+                <div class="w-14 h-14 rounded-full border border-white/12 bg-white/[0.04] flex items-center justify-center mx-auto"><i data-lucide="shopping-bag" class="w-6 h-6 text-white/55"></i></div>
+                <div class="space-y-1">
+                  <p class="text-[15px] font-medium">Keranjang masih kosong</p>
+                  <p class="text-[12.5px] text-white/55">Tambahkan barang second incaranmu dari Katalog, otomatis tersinkron dengan Dashboard.</p>
+                </div>
+                <button type="button" id="cd-browse" class="w-full h-10 rounded-full bg-[#d9432b] text-white text-[12.5px] font-medium cursor-pointer">Jelajahi Katalog</button>
+              </div>` : `
+              <div class="space-y-4 pb-3">
+                <div class="divide-y divide-white/10">
+                  ${cartItems.map((x) => `
+                    <div class="py-3.5 space-y-2.5 ${x.selected !== false ? "opacity-100" : "opacity-50"}">
+                      <div class="flex items-start gap-3">
+                        <input type="checkbox" data-cd-sel="${x.id}" ${x.selected !== false ? "checked" : ""} class="accent-[#d9432b] w-4 h-4 mt-1 shrink-0 cursor-pointer" />
+                        <img src="${x.image}" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-black/40" />
+                        <div class="min-w-0 flex-1">
+                          <div class="text-[13.5px] font-medium truncate">${escH(x.title)}</div>
+                          <div class="text-[11px] text-white/55 mt-0.5 truncate">${escH(x.seller)} · ${escH(x.city)} · ${escH(x.condition)}</div>
+                          <div class="mt-1 flex items-center justify-between gap-2">
+                            <span class="font-display text-[14.5px] font-semibold tabular-nums">${rupiah(x.price)}</span>
+                            <div class="flex items-center gap-1.5">
+                              <button type="button" data-cd-nego="${x.id}" class="px-2.5 h-6 rounded-full border border-white/15 hover:border-white/45 text-[10.5px] cursor-pointer">Nego</button>
+                              <button type="button" data-cd-rm="${x.id}" aria-label="Hapus" class="w-6 h-6 rounded-full border border-white/15 hover:bg-[#d9432b] hover:border-[#d9432b] flex items-center justify-center cursor-pointer"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <input type="text" data-cd-note="${x.id}" value="${escH(x.note || "")}" placeholder="Catatan untuk penjual (opsional)..." class="w-full h-8 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-[11.5px] text-white placeholder:text-white/35 focus:outline-none" />
+                    </div>
+                  `).join("")}
+                </div>
+                <div class="pt-4 border-t border-white/10 space-y-3">
+                  <div class="grid grid-cols-2 gap-1 p-1 rounded-full border border-white/12 bg-white/[0.04]">
+                    <button type="button" data-cd-m="delivery" class="h-8 rounded-full text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${!isMeetup ? "bg-white text-[#111214]" : "text-white/60"}"><i data-lucide="truck" class="w-3.5 h-3.5"></i><span>Delivery</span></button>
+                    <button type="button" data-cd-m="meetup" class="h-8 rounded-full text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${isMeetup ? "bg-white text-[#111214]" : "text-white/60"}"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>Ketemuan</span></button>
+                  </div>
+                  ${isMeetup
+                    ? `<input id="cd-meetup" type="text" value="${escH(cartMeetup)}" placeholder="Titik ketemuan (mis. Senopati · 19:00)" class="w-full h-9 rounded-xl border border-white/12 bg-white/[0.04] px-3 text-[12px] text-white placeholder:text-white/40 focus:outline-none" />`
+                    : `<div class="flex items-center justify-between gap-2 text-[11.5px]"><span class="text-white/55">Kurir</span><div class="flex flex-wrap justify-end gap-1">${DELIVERY_COURIERS.map((c) => `<button type="button" data-cd-c="${c}" class="px-2.5 h-6 rounded-full border text-[10.5px] cursor-pointer ${cartCourier === c ? "border-[#d9432b] bg-[#d9432b]/15 text-[#ff6b52] font-medium" : "border-white/12 text-white/60"}">${c} · ${COURIER_FEES[c] / 1000}rb</button>`).join("")}</div></div>`}
+                  <div class="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span class="text-white/55">Bayar via</span>
+                    <div class="flex flex-wrap justify-end gap-1">${payOptions.map((m) => `<button type="button" data-cd-p="${m.id}" class="px-2.5 h-6 rounded-full border text-[10.5px] cursor-pointer ${cartPayment === m.id ? "border-[#d9432b] bg-[#d9432b]/15 text-[#ff6b52] font-medium" : "border-white/12 text-white/60"}">${m.label}</button>`).join("")}</div>
+                  </div>
+                  ${cartPayment === "saldo" && loggedIn ? `<div class="flex items-center justify-between px-3 py-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-[11px]"><span class="text-white/55">Saldo Dompet</span><strong class="tabular-nums ${bal < grand ? "text-[#ff6b52]" : "text-emerald-400"}">${rupiah(bal)}</strong></div>` : ""}
+                  ${cartErr ? `<div role="alert" class="px-3 py-2 rounded-lg bg-[#d9432b]/15 border border-[#d9432b]/35 text-[11.5px] text-[#ff8b78]">${escH(cartErr)}</div>` : ""}
+                  <div class="rounded-xl border border-white/10 bg-white/[0.03] p-3 space-y-1 text-[12px]">
+                    <div class="flex items-center justify-between"><span class="text-white/55">Subtotal (${sel.length} barang)</span><span class="tabular-nums">${rupiah(sub)}</span></div>
+                    <div class="flex items-center justify-between"><span class="text-white/55">${isMeetup ? "Ongkir (Ketemuan COD)" : `Ongkir (${cartCourier} × ${sel.length})`}</span><span class="tabular-nums">${ship === 0 ? "Rp 0" : rupiah(ship)}</span></div>
+                    <div class="flex items-center justify-between"><span class="text-white/55">${isMeetup ? "Pajak pengiriman (Ketemuan COD)" : `Pajak pengiriman (${rupiah(DELIVERY_TAX_FEE)} × ${sel.length})`}</span><span class="tabular-nums ${tax > 0 ? "text-amber-300" : ""}">${tax === 0 ? "Rp 0" : rupiah(tax)}</span></div>
+                    <div class="flex items-center justify-between"><span class="text-white/55">Potongan transaksi (Rp 500 × ${sel.length})</span><span class="tabular-nums text-[#ff6b52]">${rupiah(fee)}</span></div>
+                  </div>
+                </div>
+              </div>`}
+          </div>
+          ${cartItems.length && !cartReceipt ? `
+            <div class="shrink-0 pt-3 mt-2 border-t border-white/10 space-y-2.5">
+              <div class="flex items-baseline justify-between"><span class="text-[12.5px] text-white/60">Total Escrow</span><strong class="font-display text-[20px] tabular-nums">${rupiah(grand)}</strong></div>
+              <button type="button" id="cd-checkout" ${sel.length === 0 ? "disabled" : ""} class="w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[13px] font-medium cursor-pointer">${sel.length === 0 ? "Pilih minimal 1 barang" : (!loggedIn ? `Masuk untuk Checkout (${sel.length} barang)` : (isMeetup ? `Konfirmasi Ketemuan (${sel.length})` : `Bayar Escrow (${sel.length} barang)`))}</button>
+            </div>` : ""}
+        `;
+        if (window.lucide) window.lucide.createIcons();
+        document.getElementById("cd-close")?.addEventListener("click", closeCartDrawer);
+        document.getElementById("cd-continue")?.addEventListener("click", closeCartDrawer);
+        document.getElementById("cd-go-dash")?.addEventListener("click", () => { setDashboardTarget({ tab: "transaksi", txSub: "pesanan" }); closeCartDrawer(); navigateWithShutter("./dashboard.html", "to-dashboard"); });
+        document.getElementById("cd-browse")?.addEventListener("click", () => { closeCartDrawer(); const el = document.getElementById("katalog"); if (el) el.scrollIntoView({ behavior: "smooth" }); });
+        document.getElementById("cd-sel-all")?.addEventListener("change", () => { const nxt = !allSel; cartItems.forEach((x) => { x.selected = nxt; }); cartErr = ""; saveCart(); renderCartDrawer(); });
+        document.getElementById("cd-clear")?.addEventListener("click", () => { cartItems = []; cartErr = ""; saveCart(); if (typeof renderShowcase === "function") renderShowcase(); renderCartDrawer(); });
+        cartPanel.querySelectorAll("[data-cd-sel]").forEach((cb) => cb.addEventListener("change", () => { const t = cartItems.find((x) => x.id === cb.getAttribute("data-cd-sel")); if (t) t.selected = cb.checked; cartErr = ""; saveCart(); renderCartDrawer(); }));
+        cartPanel.querySelectorAll("[data-cd-note]").forEach((inp) => inp.addEventListener("input", () => { const t = cartItems.find((x) => x.id === inp.getAttribute("data-cd-note")); if (t) { t.note = inp.value; saveCart(); } }));
+        cartPanel.querySelectorAll("[data-cd-nego]").forEach((b) => b.addEventListener("click", () => { const t = cartItems.find((x) => x.id === b.getAttribute("data-cd-nego")); if (t) { closeCartDrawer(); openNegoModal(t); } }));
+        cartPanel.querySelectorAll("[data-cd-rm]").forEach((b) => b.addEventListener("click", () => { cartItems = cartItems.filter((x) => x.id !== b.getAttribute("data-cd-rm")); cartErr = ""; saveCart(); if (typeof renderShowcase === "function") renderShowcase(); renderCartDrawer(); }));
+        cartPanel.querySelectorAll("[data-cd-m]").forEach((b) => b.addEventListener("click", () => { cartMethod = b.getAttribute("data-cd-m"); cartErr = ""; renderCartDrawer(); }));
+        cartPanel.querySelectorAll("[data-cd-c]").forEach((b) => b.addEventListener("click", () => { cartCourier = b.getAttribute("data-cd-c"); cartErr = ""; renderCartDrawer(); }));
+        cartPanel.querySelectorAll("[data-cd-p]").forEach((b) => b.addEventListener("click", () => { cartPayment = b.getAttribute("data-cd-p"); cartErr = ""; renderCartDrawer(); }));
+        document.getElementById("cd-meetup")?.addEventListener("input", (e) => { cartMeetup = e.target.value; });
+        document.getElementById("cd-checkout")?.addEventListener("click", () => {
+          if (!sel.length) return;
+          if (!hasActiveAccount()) {
+            closeCartDrawer();
+            try { sessionStorage.setItem("bekas_post_login_intent", "dashboard"); } catch {}
+            navigateWithShutter("./login.html?next=dashboard", "to-login");
+            return;
+          }
+          const place = cartMeetup.trim() || "Area Jakarta · Hari ini 19:00";
+          const res = checkoutItemsToStore({ items: sel, method: cartMethod, payment: cartPayment, courier: cartCourier, meetupPlace: place });
+          if (!res.ok) { cartErr = res.error; renderCartDrawer(); return; }
+          cartErr = "";
+          cartReceipt = { count: sel.length, total: res.total, method: cartMethod, detail: isMeetup ? place : cartCourier, payLabel: res.payLabel, orderCodes: res.orderCodes };
+          renderCartDrawer();
+        });
+      }
+      updateCartBadge();
+      document.getElementById("btn-open-cart")?.addEventListener("click", openCartDrawer);
+      cartDrawer?.addEventListener("click", closeCartDrawer);
+      document.getElementById("cart-toast-open")?.addEventListener("click", () => { cartToastEl.classList.add("hidden"); openCartDrawer(); });
+      window.addEventListener("storage", (e) => {
+        if (e.key === SOLD_KEY) {
+          try { const r = JSON.parse(e.newValue || "{}"); soldReg = normalizeSoldRegistry(r); } catch {}
+          cartItems = cartItems.filter((x) => !isSoldItem(x));
+          updateCartBadge();
+          if (typeof renderShowcase === "function") renderShowcase();
+          if (typeof refreshCuratedMotion === "function") refreshCuratedMotion();
+        }
+        if (e.key === CART_KEY) {
+          try { const r = JSON.parse(e.newValue || "[]"); cartItems = Array.isArray(r) ? r.filter((x) => !isSoldItem(x)) : []; } catch { cartItems = []; }
+          updateCartBadge();
+          if (typeof renderShowcase === "function") renderShowcase();
+        }
+        if (e.key === LISTINGS_KEY) {
+          if (typeof renderShowcase === "function") renderShowcase();
+        }
+        if (e.key === SAVED_KEY) {
+          savedIds = readSavedIds();
+          if (typeof renderShowcase === "function") renderShowcase();
+        }
+        if (e.key === BALANCE_KEY) {
+          const balance = readBalance();
+          const balanceEl = document.getElementById("sell-modal-balance");
+          if (balanceEl) {
+            balanceEl.textContent = rupiah(Math.max(0, balance - POSTING_FEE));
+            balanceEl.classList.toggle("text-[#d9432b]", balance < POSTING_FEE);
+          }
+          if (cartDrawer && !cartDrawer.classList.contains("hidden")) renderCartDrawer();
+        }
+      });
+
+      function hasActiveAccount() {
+        try {
+          const raw = localStorage.getItem("bekas_user_session");
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          return Boolean(p && (p.username || p.name));
+        } catch {
+          return false;
+        }
+      }
+
+      let showcaseReady = false;
+      function syncUserSession() {
+        const loginLink = document.getElementById("hdr-login-link");
+        const userPill = document.getElementById("hdr-user-pill");
+        const userNameEl = document.getElementById("hdr-user-name");
+        const drawerDash = document.getElementById("drawer-dash-link");
+        const drawerLbl = document.getElementById("drawer-login-label");
+        const drawerNum = document.getElementById("drawer-login-num");
+        const footerLogin = document.getElementById("footer-login-link");
+        const footerDash = document.getElementById("footer-dash-link");
+        let name = null;
+        try {
+          const raw = localStorage.getItem("bekas_user_session");
+          if (raw) {
+            const p = JSON.parse(raw);
+            name = p?.name || p?.username || null;
+          }
+        } catch {}
+        if (name) {
+          loginLink.classList.add("hidden");
+          loginLink.classList.remove("sm:inline-flex");
+          userPill.classList.remove("hidden");
+          userPill.classList.add("sm:inline-flex");
+          userNameEl.textContent = name;
+          if (drawerDash) { drawerDash.classList.remove("hidden"); drawerDash.classList.add("flex"); }
+          if (drawerLbl) drawerLbl.textContent = "Ganti Akun";
+          if (drawerNum) drawerNum.textContent = "07";
+          if (footerLogin) footerLogin.classList.add("hidden");
+          if (footerDash) footerDash.classList.remove("hidden");
+        } else {
+          loginLink.classList.remove("hidden");
+          loginLink.classList.add("sm:inline-flex");
+          userPill.classList.add("hidden");
+          userPill.classList.remove("sm:inline-flex");
+          if (drawerDash) { drawerDash.classList.add("hidden"); drawerDash.classList.remove("flex"); }
+          if (drawerLbl) drawerLbl.textContent = "Masuk / Daftar";
+          if (drawerNum) drawerNum.textContent = "06";
+          if (footerLogin) footerLogin.classList.remove("hidden");
+          if (footerDash) footerDash.classList.add("hidden");
+        }
+        if (typeof updateCartBadge === "function") updateCartBadge();
+        if (showcaseReady && typeof renderShowcase === "function") renderShowcase();
+        if (!name && cartDrawer && !cartDrawer.classList.contains("hidden")) closeCartDrawer();
+      }
+      document.getElementById("hdr-user-pill").addEventListener("click", () => {
+        if (!hasActiveAccount()) {
+          try { sessionStorage.setItem("bekas_post_login_intent", "dashboard"); } catch {}
+          navigateWithShutter("./login.html?next=dashboard", "to-login");
+          return;
+        }
+        navigateWithShutter("./dashboard.html", "to-dashboard");
+      });
+      syncUserSession();
+      window.addEventListener("storage", syncUserSession);
+
+      /* ---------------- PRELOADER & SEAMLESS SHUTTER UNVEIL ---------------- */
+      const shutterEl = document.getElementById("page-shutter");
+      (function initPreloader() {
+        const el = document.getElementById("preloader");
+        const title = document.getElementById("hero-title");
+        const ctas = document.getElementById("hero-ctas");
+        try {
+          if (sessionStorage.getItem("bekas_transition") === "to-home") {
+            sessionStorage.removeItem("bekas_transition");
+            el.remove();
+            title.classList.remove("opacity-0", "translate-y-6", "blur-md");
+            ctas.classList.remove("opacity-0", "translate-y-4");
+            // Seamless upward shutter unveil from login -> home
+            shutterEl.querySelectorAll(".shutter-edge").forEach((e) => { e.classList.remove("top-0"); e.classList.add("bottom-0"); });
+            shutterEl.setAttribute("data-phase", "closed");
+            shutterEl.classList.remove("hidden");
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                shutterEl.setAttribute("data-phase", "revealing");
+              });
+            });
+            setTimeout(() => {
+              shutterEl.classList.add("hidden");
+              shutterEl.setAttribute("data-phase", "idle");
+            }, 840);
+            return;
+          }
+        } catch {}
+
+        const stroke = document.getElementById("preloader-stroke");
+        const bar = document.getElementById("preloader-bar");
+        const pct = document.getElementById("preloader-pct");
+        const logo = document.getElementById("preloader-logo");
+        const start = performance.now();
+        const duration = 900;
+
+        function tick(now) {
+          const t = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - t, 4);
+          const v = Math.round(eased * 100);
+          pct.textContent = String(v).padStart(2, "0") + "%";
+          bar.style.width = v + "%";
+          stroke.setAttribute("stroke-dashoffset", String(220 - (220 * v) / 100));
+          const innerTri = document.getElementById("preloader-inner");
+          if (innerTri) innerTri.setAttribute("fill-opacity", String((0.18 + (v / 100) * 0.82).toFixed(2)));
+          logo.style.transform = `scale(${0.92 + (v / 100) * 0.08})`;
+          if (t < 1) requestAnimationFrame(tick);
+          else {
+            setTimeout(() => {
+              el.classList.add("-translate-y-full", "pointer-events-none");
+              title.classList.remove("opacity-0", "translate-y-6", "blur-md");
+              ctas.classList.remove("opacity-0", "translate-y-4");
+              setTimeout(() => el.remove(), 800);
+            }, 120);
+          }
+        }
+        requestAnimationFrame(tick);
+      })();
+
+      /* ---------------- SMOOTH 5-COLUMN SHUTTER TRANSITION -> LOGIN / DASHBOARD ---------------- */
+      function navigateWithShutter(url, transitionKey) {
+        closeMenu();
+        try { lenis.stop(); } catch {}
+        try { sessionStorage.setItem("bekas_transition", transitionKey); } catch {}
+        const mainEl = document.querySelector("main");
+        if (mainEl) {
+          mainEl.style.transition = "transform 520ms cubic-bezier(0.77,0,0.175,1), opacity 520ms ease";
+          mainEl.style.transform = "scale(0.975)";
+          mainEl.style.opacity = "0.55";
+        }
+        shutterEl.querySelectorAll(".shutter-edge").forEach((e) => { e.classList.remove("bottom-0"); e.classList.add("top-0"); });
+        shutterEl.setAttribute("data-phase", "idle");
+        shutterEl.classList.remove("hidden");
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            shutterEl.setAttribute("data-phase", "closing");
+          });
+        });
+        setTimeout(() => { window.location.href = url; }, 680);
+      }
+
+      document.querySelectorAll("[data-login-nav]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
+          try { sessionStorage.removeItem("bekas_post_login_intent"); } catch {}
+          navigateWithShutter("./login.html", "to-login");
+        });
+      });
+
+      document.querySelectorAll("[data-dashboard-nav]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (!hasActiveAccount()) {
+            try { sessionStorage.setItem("bekas_post_login_intent", "dashboard"); } catch {}
+            navigateWithShutter("./login.html?next=dashboard", "to-login");
+            return;
+          }
+          navigateWithShutter("./dashboard.html", "to-dashboard");
+        });
+      });
+
+      /* ---------------- LENIS + GSAP + ADAPTIVE POLARITY ---------------- */
+      gsap.registerPlugin(ScrollTrigger);
+      const header = document.getElementById("main-header");
+      function updatePolarity() {
+        const hits = document.elementsFromPoint(Math.round(window.innerWidth * 0.5), 36);
+        for (const el of hits) {
+          if (el.closest("header")) continue;
+          const sec = el.closest("[data-polarity]");
+          if (sec) {
+            const pol = sec.getAttribute("data-polarity");
+            if (pol === "dark" || pol === "light") {
+              if (header.getAttribute("data-mode") !== pol) header.setAttribute("data-mode", pol);
+              return;
+            }
+          }
+        }
+      }
+
+      const lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.95 });
+      lenis.on("scroll", () => {
+        ScrollTrigger.update();
+        updatePolarity();
+      });
+      gsap.ticker.add((time) => lenis.raf(time * 1000));
+      gsap.ticker.lagSmoothing(0);
+      window.addEventListener("scroll", updatePolarity, { passive: true });
+      window.addEventListener("resize", updatePolarity);
+      updatePolarity();
+
+      function smoothScrollTo(sel) {
+        const target = document.querySelector(sel);
+        if (!target) return;
+        lenis.scrollTo(target, { duration: 1.25, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
+      }
+
+      document.querySelectorAll("[data-scroll]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          sound.tick(520);
+          closeMenu();
+          smoothScrollTo(btn.getAttribute("data-scroll"));
+        });
+      });
+
+      /* ---------------- MENU DRAWER & SOUND BUTTONS ---------------- */
+      const backdrop = document.getElementById("menu-backdrop");
+      const drawer = document.getElementById("menu-drawer");
+      function openMenu() {
+        sound.tick(480);
+        backdrop.classList.remove("opacity-0", "pointer-events-none");
+        drawer.classList.remove("translate-x-[112%]");
+      }
+      function closeMenu() {
+        backdrop.classList.add("opacity-0", "pointer-events-none");
+        drawer.classList.add("translate-x-[112%]");
+      }
+      document.getElementById("btn-open-menu").addEventListener("click", openMenu);
+      document.getElementById("btn-close-menu").addEventListener("click", closeMenu);
+      backdrop.addEventListener("click", closeMenu);
+
+      /* ---------------- HERO 3D PRISM + TENSION STRINGS + BLAST ---------------- */
+      (function initHeroCanvas() {
+        const canvas = document.getElementById("hero-canvas");
+        const hero = document.getElementById("hero");
+        const ctx = canvas.getContext("2d");
+        let w = window.innerWidth, h = window.innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+        function resize() {
+          w = window.innerWidth; h = window.innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+          canvas.width = w * dpr; canvas.height = h * dpr;
+          canvas.style.width = w + "px"; canvas.style.height = h + "px";
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener("resize", resize);
+
+        const lines = [
+          { y1: 0.86, y2: 0.08, off: 0, vel: 0, glow: 0 },
+          { y1: 0.98, y2: 0.22, off: 0, vel: 0, glow: 0 },
+          { y1: 1.08, y2: 0.42, off: 0, vel: 0, glow: 0 },
+        ];
+        const dust = Array.from({ length: 40 }, () => ({
+          x: Math.random() * w, y: Math.random() * h, r: 0.7 + Math.random() * 1.4,
+          vy: -0.12 - Math.random() * 0.25, vx: (Math.random() - 0.5) * 0.16,
+          ember: Math.random() > 0.55, alpha: 0.15 + Math.random() * 0.45,
+        }));
+        const particles = [];
+        const ptr = { x: -999, y: -999, py: -999, active: false, holding: false, charge: 0, pulse: 0 };
+        let blasts = 0;
+
+        const blastBtn = document.getElementById("btn-hold-blast");
+        const blastBar = document.getElementById("blast-bar");
+        const blastCounter = document.getElementById("blast-counter");
+        blastBtn.addEventListener("pointerdown", () => { ptr.holding = true; sound.tick(320); });
+        ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => blastBtn.addEventListener(ev, () => { ptr.holding = false; }));
+
+        hero.addEventListener("pointermove", (e) => {
+          const r = hero.getBoundingClientRect();
+          ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.active = true;
+        });
+        hero.addEventListener("pointerleave", () => { ptr.active = false; ptr.holding = false; });
+
+        function fireBlast(cx, cy) {
+          ptr.pulse = 1;
+          sound.blast();
+          blasts++;
+          blastCounter.textContent = `PULSE #${blasts} TERPICU`;
+          blastCounter.classList.remove("hidden");
+          for (let i = 0; i < 64; i++) {
+            const a = (Math.PI * 2 * i) / 64 + (Math.random() - 0.5) * 0.25;
+            const sp = 2.4 + Math.random() * 8.5;
+            particles.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, max: 0.7 + Math.random() * 0.6, sz: 1.2 + Math.random() * 2.5, ember: Math.random() > 0.22 });
+          }
+          lines.forEach((l, i) => { l.vel += (i % 2 === 0 ? 1 : -1) * 28; l.glow = 1; });
+        }
+
+        let angleY = 0, last = performance.now();
+        function frame(now) {
+          const dt = Math.min(0.05, (now - last) / 1000); last = now;
+          ctx.clearRect(0, 0, w, h);
+          const cx = w * 0.52, cy = h * 0.5;
+
+          if (ptr.holding) {
+            ptr.charge = Math.min(1, ptr.charge + dt * 1.15);
+            blastBar.style.width = Math.round(ptr.charge * 100) + "%";
+            if (ptr.charge >= 1) { ptr.holding = false; ptr.charge = 0; blastBar.style.width = "0%"; fireBlast(cx, cy); }
+          } else if (ptr.charge > 0) {
+            ptr.charge = Math.max(0, ptr.charge - dt * 2.2);
+            blastBar.style.width = Math.round(ptr.charge * 100) + "%";
+          }
+          if (ptr.pulse > 0) ptr.pulse = Math.max(0, ptr.pulse - dt * 1.4);
+
+          dust.forEach((d) => {
+            d.x += d.vx; d.y += d.vy;
+            if (d.y < -8) { d.y = h + 8; d.x = Math.random() * w; }
+            if (d.x < -8) d.x = w + 8; if (d.x > w + 8) d.x = -8;
+            ctx.fillStyle = d.ember ? `rgba(217,67,43,${d.alpha * 0.75})` : `rgba(255,255,255,${d.alpha * 0.35})`;
+            ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+          });
+
+          lines.forEach((l, idx) => {
+            const x1 = -40, y1 = h * l.y1, x2 = w + 40, y2 = h * l.y2;
+            if (ptr.active) {
+              const t = Math.max(0, Math.min(1, (ptr.x - x1) / (x2 - x1)));
+              if (Math.abs(ptr.y - (y1 + (y2 - y1) * t)) < 46) {
+                const imp = Math.max(-24, Math.min(24, (ptr.y - ptr.py) * 0.85));
+                l.vel += imp;
+                if (Math.abs(imp) > 2.2 && l.glow < 0.5) sound.pluck(0.2 + idx * 0.25);
+                l.glow = Math.min(1, l.glow + 0.16);
+              }
+            }
+            l.vel += -l.off * 0.085; l.vel *= 0.89; l.off += l.vel; l.glow = Math.max(0, l.glow - dt * 1.15);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 + l.off, x2, y2);
+            ctx.strokeStyle = l.glow > 0.04 ? `rgba(255,86,52,${0.14 + l.glow * 0.65})` : "rgba(255,255,255,0.085)";
+            ctx.lineWidth = 1 + l.glow * 0.9; ctx.stroke();
+          });
+
+          // 3D Prism
+          angleY += dt * (0.42 + ptr.charge * 3.8 + ptr.pulse * 2.5);
+          const rotY = angleY + (ptr.active ? (ptr.x / w - 0.5) * 0.45 : 0);
+          const sc = Math.min(w, h) * 0.00092;
+          const bw = 78 * sc + ptr.charge * 10, bh = 235 * sc + ptr.charge * 14, bd = 64 * sc + ptr.charge * 8;
+          const tiltX = 0.14 + (ptr.active ? (ptr.y / h - 0.5) * 0.22 : 0);
+          const verts = [[-bw,-bh,-bd],[bw,-bh,-bd],[bw,bh,-bd],[-bw,bh,-bd],[-bw,-bh,bd],[bw,-bh,bd],[bw,bh,bd],[-bw,bh,bd]];
+          const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(tiltX), sX = Math.sin(tiltX);
+          const proj = verts.map(([x, y, z]) => {
+            const rx = x * cY - z * sY, rz1 = x * sY + z * cY, ry = y * cX - rz1 * sX, rz = y * sX + rz1 * cX;
+            const f = 760 / (760 + rz + 260);
+            return { x: cx + rx * f, y: cy + ry * f, z: rz };
+          });
+          const gr = 190 + ptr.charge * 140 + ptr.pulse * 180;
+          const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, gr);
+          aura.addColorStop(0, `rgba(217,67,43,${0.08 + ptr.charge * 0.26 + ptr.pulse * 0.24})`);
+          aura.addColorStop(1, "rgba(4,5,8,0)");
+          ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, gr, 0, Math.PI * 2); ctx.fill();
+
+          [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]]
+            .map((idxs) => ({ idxs, z: idxs.reduce((a, i) => a + proj[i].z, 0) / 4 }))
+            .sort((a, b) => b.z - a.z)
+            .forEach(({ idxs }, idx) => {
+              ctx.beginPath(); ctx.moveTo(proj[idxs[0]].x, proj[idxs[0]].y);
+              for (let k = 1; k < 4; k++) ctx.lineTo(proj[idxs[k]].x, proj[idxs[k]].y);
+              ctx.closePath();
+              ctx.fillStyle = idx >= 3 ? "rgba(16,17,20,0.94)" : "rgba(9,10,13,0.97)";
+              ctx.fill();
+              const ea = idx >= 3 ? 0.28 + ptr.charge * 0.45 + ptr.pulse * 0.4 : 0.08;
+              ctx.strokeStyle = ptr.charge > 0.15 || ptr.pulse > 0.1 ? `rgba(255,118,72,${ea})` : `rgba(235,198,130,${ea * 0.85})`;
+              ctx.lineWidth = idx >= 3 ? 1.15 : 0.7; ctx.stroke();
+            });
+
+          [-0.62, 0.22, 0.56].forEach((lvl) => {
+            const yp = cy + lvl * bh * 0.82;
+            const hw = bw * 0.54 * Math.abs(cY) + 16;
+            const sg = ctx.createLinearGradient(cx - hw, yp, cx + hw, yp);
+            sg.addColorStop(0, "rgba(255,75,47,0)"); sg.addColorStop(0.5, `rgba(255,196,118,${0.55 + ptr.charge * 0.4})`); sg.addColorStop(1, "rgba(255,75,47,0)");
+            ctx.strokeStyle = sg; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - hw, yp); ctx.lineTo(cx + hw, yp); ctx.stroke();
+          });
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.965; p.vy *= 0.965; p.life -= dt / p.max;
+            if (p.life <= 0) { particles.splice(i, 1); continue; }
+            ctx.fillStyle = p.ember ? `rgba(255,92,56,${p.life})` : `rgba(255,232,198,${p.life * 0.9})`;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * p.life, 0, Math.PI * 2); ctx.fill();
+          }
+          if (ptr.pulse > 0.02) {
+            ctx.beginPath(); ctx.arc(cx, cy, (1 - ptr.pulse) * Math.max(w, h) * 0.48, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,75,47,${ptr.pulse * 0.5})`; ctx.lineWidth = 1.6; ctx.stroke();
+          }
+
+          ptr.py = ptr.y;
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+
+      /* ---------------- MANIFESTO + BLINDS + KEY FACTS SCROLL ---------------- */
+      const manifestoStr = "Second adalah marketplace C2C terkurasi untuk memberi kehidupan kedua pada barang berkualitas — dari kamera analog hingga furnitur — dengan chat nego langsung, rekening bersama, dan pengawasan petugas real-time.";
+      const manifestoEl = document.getElementById("manifesto-text");
+      manifestoEl.innerHTML = manifestoStr.split(" ").map((w) => `<span class="word-reveal inline-block mr-[0.26em]">${w}</span>`).join("");
+      gsap.fromTo(manifestoEl.querySelectorAll(".word-reveal"), { opacity: 0.16, filter: "blur(6px)", y: 8 }, {
+        opacity: 1, filter: "blur(0px)", y: 0, stagger: 0.04, duration: 0.8, ease: "power3.out",
+        scrollTrigger: { trigger: manifestoEl, start: "top 82%", end: "bottom 55%", scrub: 0.6 },
+      });
+      gsap.fromTo("#blinds-wrap .blind-bar", { scaleY: 0 }, {
+        scaleY: 1, stagger: 0.06, ease: "power2.inOut",
+        scrollTrigger: { trigger: "#blinds-wrap", start: "top 88%", end: "bottom 42%", scrub: 0.5 },
+      });
+      gsap.fromTo("#kf-left", { y: 50, rotate: -3.5, skewY: 2 }, { y: 0, rotate: -1.5, skewY: 0, ease: "none", scrollTrigger: { trigger: "#key-facts", start: "top 80%", end: "center 45%", scrub: 0.7 } });
+      gsap.fromTo("#kf-right", { y: 70, rotate: 3.5, skewY: -2 }, { y: 0, rotate: 1.5, skewY: 0, ease: "none", scrollTrigger: { trigger: "#key-facts", start: "top 80%", end: "center 45%", scrub: 0.7 } });
+      gsap.fromTo("#kf-circle", { scale: 0.86, opacity: 0.5 }, { scale: 1, opacity: 1, ease: "power2.out", scrollTrigger: { trigger: "#key-facts", start: "top 75%", end: "center 50%", scrub: 0.6 } });
+
+      /* ---------------- HORIZONTAL SHOWCASE + FILTER (FREE VERTICAL SCROLL + OPTIONAL HORIZONTAL SLIDE) ---------------- */
+      const cats = ["Semua", "Elektronik", "Fashion", "Furnitur", "Hobi", "Otomotif", "Olahraga", "Koleksi"];
+      let activeCat = "Semua";
+      let autoSlideOn = false;
+      let autoSlideHover = false;
+      const dragSt = { active: false, moved: false, startX: 0, startLeft: 0 };
+      const filtersEl = document.getElementById("category-filters");
+      const trackEl = document.getElementById("showcase-track");
+      const progEl = document.getElementById("showcase-progress");
+      const btnAutoSlide = document.getElementById("btn-katalog-auto");
+
+      function updateTrackProg() {
+        if (!progEl) return;
+        const maxS = Math.max(1, trackEl.scrollWidth - trackEl.clientWidth);
+        const pct = Math.max(12, Math.round((trackEl.scrollLeft / maxS) * 100));
+        progEl.style.width = Math.min(100, pct) + "%";
+      }
+      function slideTrack(dir) {
+        const step = Math.min(trackEl.clientWidth * 0.78, 720);
+        const maxS = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+        const target = Math.max(0, Math.min(maxS, trackEl.scrollLeft + dir * step));
+        gsap.killTweensOf(trackEl);
+        gsap.to(trackEl, { scrollLeft: target, duration: 0.65, ease: "power3.out", onUpdate: updateTrackProg });
+      }
+      trackEl.addEventListener("scroll", updateTrackProg, { passive: true });
+      trackEl.addEventListener("mouseenter", () => { autoSlideHover = true; });
+      trackEl.addEventListener("mouseleave", () => { autoSlideHover = false; dragSt.active = false; });
+      trackEl.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        gsap.killTweensOf(trackEl);
+        dragSt.active = true; dragSt.moved = false; dragSt.startX = e.clientX; dragSt.startLeft = trackEl.scrollLeft;
+      });
+      trackEl.addEventListener("pointermove", (e) => {
+        if (!dragSt.active) return;
+        const dx = e.clientX - dragSt.startX;
+        if (Math.abs(dx) > 6) dragSt.moved = true;
+        if (dragSt.moved) { trackEl.scrollLeft = dragSt.startLeft - dx; updateTrackProg(); }
+      });
+      trackEl.addEventListener("pointerup", () => { dragSt.active = false; setTimeout(() => { dragSt.moved = false; }, 0); });
+      trackEl.addEventListener("pointercancel", () => { dragSt.active = false; dragSt.moved = false; });
+      document.getElementById("btn-katalog-prev")?.addEventListener("click", () => slideTrack(-1));
+      document.getElementById("btn-katalog-next")?.addEventListener("click", () => slideTrack(1));
+      let lastSlideTs = performance.now();
+      function autoSlideLoop(now) {
+        const dt = Math.min(0.05, (now - lastSlideTs) / 1000);
+        lastSlideTs = now;
+        if (autoSlideOn && !autoSlideHover && !dragSt.active) {
+          const maxS = Math.max(0, trackEl.scrollWidth - trackEl.clientWidth);
+          if (maxS > 20) {
+            const next = trackEl.scrollLeft + dt * 110;
+            trackEl.scrollLeft = next >= maxS - 2 ? 0 : next;
+            updateTrackProg();
+          }
+        }
+        requestAnimationFrame(autoSlideLoop);
+      }
+      requestAnimationFrame(autoSlideLoop);
+      btnAutoSlide?.addEventListener("click", () => {
+        autoSlideOn = !autoSlideOn;
+        btnAutoSlide.className = `h-9 px-3.5 rounded-full border font-mono text-[10px] tracking-[0.08em] uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer ${autoSlideOn ? "bg-[#d9432b] border-[#d9432b] text-white" : "border-black/15 text-[#111214]/75 hover:border-[#111214] hover:text-[#111214]"}`;
+        btnAutoSlide.innerHTML = `<i data-lucide="${autoSlideOn ? "pause" : "play"}" class="w-3 h-3"></i><span>${autoSlideOn ? "Hentikan Geser" : "Geser Kanan"}</span>`;
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      function renderShowcase() {
+        filtersEl.innerHTML = cats.map((c) => `
+          <button type="button" data-cat="${c}" class="px-3.5 py-1.5 rounded-full font-mono text-[10px] tracking-[0.08em] uppercase transition-all duration-300 cursor-pointer ${activeCat === c ? "bg-[#111214] text-white" : "bg-black/10 text-[#111214]/75 hover:bg-black/20"}">${c}</button>
+        `).join("");
+        filtersEl.querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => {
+          sound.tick(500);
+          activeCat = b.getAttribute("data-cat");
+          renderShowcase();
+      showcaseReady = true;
+        }));
+
+        const available = getAvailableCatalog();
+        const items = activeCat === "Semua" ? available : available.filter((i) => i.category === activeCat);
+        trackEl.innerHTML = items.map((item) => {
+          const isFav = savedIds.includes(item.id);
+          const inCartBadge = hasActiveAccount() && cartItems.some((c) => c.id === item.id);
+          return `
+          <article data-item-id="${item.id}" class="group w-[86vw] sm:w-[540px] lg:w-[680px] xl:w-[740px] shrink-0 cursor-pointer">
+            <div class="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#131415] shadow-md">
+              <img src="${item.image}" alt="${escH(item.title)}" draggable="false" class="w-full h-full object-cover transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25"></div>
+              <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-black/55 backdrop-blur-md text-white font-mono text-[10px] tracking-[0.1em] uppercase">${escH(item.condition)}</span>
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1 rounded-full bg-[#d9432b] text-white font-mono text-[10px] tracking-[0.08em] uppercase">BISA NEGO</span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/90 text-[#111214] font-mono text-[9px] tracking-[0.08em] uppercase inline-flex items-center gap-1"><i data-lucide="shield-check" class="w-3 h-3 text-[#d9432b]"></i>KYC</span>
+                </div>
+              </div>
+              <div class="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
+                <div>
+                  <span class="font-mono text-[9px] tracking-[0.14em] uppercase text-white/70 block">${escH(item.tag)}</span>
+                  <span class="font-display font-semibold text-[24px] sm:text-[28px] tracking-[-0.03em]">${rupiah(item.price)}</span>
+                </div>
+                <span class="inline-flex items-center gap-1 font-mono text-[10px] text-white/80"><i data-lucide="map-pin" class="w-3 h-3"></i>${escH(item.city)}</span>
+              </div>
+            </div>
+            <div class="mt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div class="max-w-md">
+                <h3 class="text-[22px] sm:text-[25px] tracking-[-0.03em] font-medium text-[#111214] group-hover:text-[#d9432b] transition-colors">${escH(item.title)}</h3>
+                <p class="mt-1 text-[13px] leading-[1.5] text-[#111214]/65">${escH(item.summary)}</p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0 self-start sm:self-end">
+                <button type="button" data-toggle-fav="${item.id}" aria-label="Simpan ke Favorit" class="w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${isFav ? "bg-[#d9432b] text-white" : "bg-black/10 text-[#111214]/70 hover:bg-black/20"}"><i data-lucide="heart" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-add-cart="${item.id}" class="h-8 px-3.5 rounded-full font-mono text-[10px] tracking-[0.08em] uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer ${inCartBadge ? "bg-emerald-600 text-white" : "bg-[#111214] text-white hover:bg-[#d9432b]"}">
+                  <i data-lucide="${inCartBadge ? "check" : "shopping-bag"}" class="w-3 h-3"></i>
+                  <span>${inCartBadge ? "DI KERANJANG" : "+ KERANJANG"}</span>
+                </button>
+                <span class="mono-link text-[#111214]"><span>NEGO / BELI</span><span class="mono-arrow">→</span></span>
+              </div>
+            </div>
+          </article>
+        `;
+        }).join("") + `
+          <div class="w-[86vw] sm:w-[420px] shrink-0 rounded-xl border border-black/15 bg-[#dfddd9] p-8 sm:p-10 flex flex-col justify-between min-h-[320px]">
+            <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">KOLEKSI LENGKAP C2C</span>
+            <div>
+              <h3 class="text-[28px] sm:text-[34px] leading-[1.1] tracking-[-0.035em] font-normal text-[#111214]">Punya barang berkualitas yang jarang dipakai?</h3>
+              <p class="mt-3 text-[13px] leading-[1.55] text-[#111214]/65">Pasang iklan dalam 2 menit (potongan posting Rp 1.000). Langsung tayang aktif di Katalog &amp; Toko Saya Dashboard.</p>
+            </div>
+            <button type="button" data-open-sell-dyn class="inline-flex items-center justify-between w-full px-5 py-3.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase hover:bg-[#d9432b] transition-colors cursor-pointer">
+              <span>PASANG IKLAN SEKARANG</span><span>→</span>
+            </button>
+          </div>
+        `;
+
+        trackEl.querySelectorAll("[data-toggle-fav]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const id = btn.getAttribute("data-toggle-fav");
+            const has = savedIds.includes(id);
+            savedIds = has ? savedIds.filter((x) => x !== id) : [...savedIds, id];
+            writeSavedIds(savedIds);
+            renderShowcase();
+      showcaseReady = true;
+            showCartToast(has ? "Dihapus dari Favorit" : "Disimpan ke Favorit Dashboard");
+          });
+        });
+        trackEl.querySelectorAll("[data-add-cart]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const found = available.find((x) => x.id === btn.getAttribute("data-add-cart"));
+            if (found) addToCart(found);
+          });
+        });
+        trackEl.querySelectorAll("[data-item-id]").forEach((card) => {
+          card.addEventListener("click", () => {
+            if (dragSt.moved) return;
+            const found = available.find((x) => x.id === card.getAttribute("data-item-id"));
+            if (found) openNegoModal(found);
+          });
+        });
+        trackEl.querySelector("[data-open-sell-dyn]")?.addEventListener("click", openSellModal);
+        if (window.lucide) window.lucide.createIcons();
+        trackEl.scrollLeft = 0;
+        updateTrackProg();
+      }
+      renderShowcase();
+      showcaseReady = true;
+
+      /* ---------------- ECOSYSTEM MONOLITH ---------------- */
+      document.querySelectorAll("#stack-words .stack-word").forEach((row, i) => {
+        gsap.fromTo(row, { xPercent: i % 2 === 0 ? -12 : 12, opacity: 0.25 }, {
+          xPercent: i % 2 === 0 ? 4 : -4, opacity: 1, ease: "none",
+          scrollTrigger: { trigger: row, start: "top 92%", end: "bottom 30%", scrub: 0.7 },
+        });
+      });
+      gsap.fromTo("#monolith-img", { scale: 0.88, rotate: -3 }, {
+        scale: 1.05, rotate: 3, ease: "none",
+        scrollTrigger: { trigger: "#ekosistem-monolith", start: "top bottom", end: "bottom top", scrub: 0.9 },
+      });
+
+      document.getElementById("pillars-list").innerHTML = PILLARS.map((p, idx) => `
+        <div class="flex ${p.side === "right" ? "lg:justify-end" : "lg:justify-start"}">
+          <div class="group w-full lg:w-[46%] rounded-xl bg-[#111214]/80 backdrop-blur-md border border-white/10 hover:border-white/25 p-6 sm:p-8 transition-all duration-500 hover:-translate-y-1 shadow-2xl">
+            <div class="flex items-start justify-between gap-5">
+              <div>
+                <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#ff4b2f] block mb-2">${p.index} — ${p.subtitle}</span>
+                <h3 class="text-[24px] sm:text-[28px] tracking-[-0.03em] leading-[1.12] font-normal text-white">${p.title}</h3>
+              </div>
+              <svg width="56" height="56" viewBox="0 0 64 64" fill="none" class="text-white/50 shrink-0 transition-transform duration-700 group-hover:rotate-45 group-hover:text-white/85">
+                <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="1" stroke-dasharray="${idx % 2 === 0 ? "110 30" : "85 20"}" />
+                <circle cx="32" cy="32" r="21" stroke="currentColor" stroke-width="1" stroke-dasharray="75 24" />
+                <circle cx="32" cy="32" r="14" stroke="currentColor" stroke-width="1" stroke-dasharray="55 16" />
+                <circle cx="32" cy="32" r="7" stroke="currentColor" stroke-width="1" />
+              </svg>
+            </div>
+            <p class="mt-5 text-[13.5px] leading-[1.6] text-white/65">${p.desc}</p>
+          </div>
+        </div>
+      `).join("");
+
+      /* ---------------- USER STORIES ---------------- */
+      let activeStory = 0;
+      function renderStories() {
+        const nav = document.getElementById("stories-nav");
+        const stage = document.getElementById("story-stage");
+        nav.innerHTML = STORIES.map((s, idx) => `
+          <button type="button" data-story="${idx}" class="text-left px-4 py-3.5 rounded-lg border transition-all duration-300 shrink-0 lg:shrink cursor-pointer ${idx === activeStory ? "bg-[#111214] text-white border-[#111214]" : "bg-transparent text-[#111214]/65 border-black/10 hover:border-black/30 hover:text-[#111214]"}">
+            <div class="font-mono text-[11px] tracking-[0.1em] uppercase font-medium">${s.name}</div>
+            <div class="text-[12px] mt-0.5 ${idx === activeStory ? "text-white/65" : "text-[#111214]/50"}">${s.role} • ${s.city}</div>
+          </button>
+        `).join("");
+        nav.querySelectorAll("[data-story]").forEach((b) => b.addEventListener("click", () => {
+          activeStory = Number(b.getAttribute("data-story"));
+          sound.tick(460 + activeStory * 35);
+          renderStories();
+        }));
+        const st = STORIES[activeStory];
+        stage.innerHTML = `
+          <div class="animate-fadeIn">
+            <span class="font-mono text-[10px] tracking-[0.14em] uppercase text-[#d9432b] block mb-5">${st.tx}</span>
+            <blockquote class="text-[22px] sm:text-[30px] lg:text-[34px] leading-[1.24] tracking-[-0.025em] font-normal text-[#111214]">“${st.quote}”</blockquote>
+          </div>
+          <div class="mt-10 pt-6 border-t border-black/10 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="font-medium text-[15px] text-[#111214]">${st.name}</div>
+              <div class="font-mono text-[10px] tracking-[0.1em] uppercase text-[#111214]/55 mt-0.5">${st.role} — ${st.city}</div>
+            </div>
+            <button type="button" id="story-join-btn" class="px-6 py-3 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase hover:bg-[#d9432b] transition-colors cursor-pointer">GABUNG SEKARANG →</button>
+          </div>
+        `;
+        document.getElementById("story-join-btn").addEventListener("click", openSellModal);
+      }
+      renderStories();
+
+      /* ---------------- CURATED IN MOTION (3D RIBBON -> 3x2 GRID) ---------------- */
+      (function initCuratedMotion() {
+        const grid = document.getElementById("motion-grid");
+        const headline = document.getElementById("motion-headline");
+        const divider = document.getElementById("motion-divider");
+
+        let curatedMm = null;
+        function buildCuratedCards() {
+          if (curatedMm) { curatedMm.revert(); curatedMm = null; }
+          grid.querySelectorAll(".motion-card").forEach((el) => el.remove());
+          const visibleCurated = CURATED.filter((item) => !isSoldItem(item));
+          visibleCurated.forEach((item, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "motion-card group relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#151618] shadow-[0_24px_50px_rgba(0,0,0,0.22)] text-left cursor-pointer will-change-transform";
+            btn.innerHTML = `
+              <img src="${item.image}" alt="${item.title}" class="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/25 opacity-90 group-hover:opacity-95 transition-opacity"></div>
+              <div class="absolute top-3 left-3.5 right-3.5 flex items-center justify-between">
+                <span class="font-mono text-[9px] tracking-[0.12em] uppercase text-white/80 bg-black/45 backdrop-blur-sm px-2.5 py-1 rounded-full">${item.tag}</span>
+                <span class="font-mono text-[9px] tracking-[0.1em] uppercase text-white/90 bg-[#d9432b]/90 px-2.5 py-1 rounded-full">${item.condition}</span>
+              </div>
+              <div class="absolute bottom-3.5 left-4 right-4 text-white">
+                <div class="font-display font-medium text-[17px] sm:text-[18px] leading-tight tracking-[-0.02em] group-hover:text-[#ffd2c8] transition-colors">${item.title}</div>
+                <div class="mt-1.5 flex items-center justify-between text-[11px] font-mono">
+                  <span class="text-white font-semibold">${rupiah(item.price)}</span>
+                  <span class="inline-flex items-center gap-1 text-white/70 text-[10px]"><i data-lucide="map-pin" class="w-2.5 h-2.5"></i>${item.city}</span>
+                </div>
+              </div>
+            `;
+            btn.addEventListener("click", () => { sound.tick(560 + idx * 20); openNegoModal(item); });
+            grid.appendChild(btn);
+          });
+          if (window.lucide) window.lucide.createIcons();
+          if (!visibleCurated.length) return;
+
+          curatedMm = gsap.matchMedia();
+          curatedMm.add("(min-width: 1024px)", () => {
+            const cards = Array.from(grid.querySelectorAll(".motion-card"));
+            let offsets = [];
+            let lastPhase = "3D RIBBON";
+
+            function measure() {
+              cards.forEach((el) => { el.style.transform = "none"; });
+              const gr = grid.getBoundingClientRect();
+              const gcx = gr.left + gr.width * 0.5;
+              const gcy = gr.top + gr.height * 0.5;
+              offsets = cards.map((el) => {
+                const r = el.getBoundingClientRect();
+                return { dx: gcx - (r.left + r.width * 0.5), dy: gcy - (r.top + r.height * 0.5) };
+              });
+            }
+            measure();
+
+            function applyMorph(progress) {
+              if (offsets.length !== cards.length) measure();
+              const ribbonTravel = Math.min(1, progress / 0.55);
+              const fRaw = Math.max(0, Math.min(1, (progress - 0.42) / 0.52));
+              const flatten = fRaw < 0.5 ? 4 * fRaw * fRaw * fRaw : 1 - Math.pow(-2 * fRaw + 2, 3) / 2;
+              const wgt = 1 - flatten;
+              const nextPhase = flatten > 0.72 ? "3×2 GRID" : "3D RIBBON";
+              if (lastPhase !== nextPhase) { lastPhase = nextPhase; syncModePills(nextPhase); }
+
+              const arcSpan = Math.min(window.innerWidth * 0.88, 1180);
+              cards.forEach((el, idx) => {
+                const slot = offsets[idx];
+                if (!slot) return;
+                const t = (idx - 2.5) / 2.5 + (0.5 - ribbonTravel) * 0.65;
+                const arcX = t * (arcSpan * 0.44);
+                const arcY = 96 - t * 48 + Math.pow(t, 2) * 52;
+                const arcZ = -Math.pow(t, 2) * 240 + (idx === 5 ? 85 : 0);
+                const ry = -t * 36 * wgt;
+                const rz = (-t * 7.5 - 4) * wgt;
+                const sc = 1 + (0.8 + Math.max(0, 1 - Math.abs(t) * 0.35) * 0.16 - 1) * wgt;
+                el.style.transform = `perspective(1450px) translate3d(${((slot.dx + arcX) * wgt).toFixed(1)}px, ${((slot.dy + arcY) * wgt).toFixed(1)}px, ${(arcZ * wgt).toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+                el.style.zIndex = String(Math.round(50 + arcZ * wgt * 0.1 + idx));
+              });
+
+              headline.style.opacity = Math.max(0, 1 - flatten * 1.45).toFixed(3);
+              headline.style.transform = `translateY(-42px) scale(${(1 - flatten * 0.08).toFixed(4)})`;
+              divider.style.opacity = Math.max(0, (flatten - 0.55) / 0.45).toFixed(3);
+            }
+            applyMorphFn = applyMorph;
+            applyMorph(manualP ?? tw.p);
+
+            const st = ScrollTrigger.create({
+              trigger: "#kurasi-motion",
+              start: "top 88%",
+              end: "center 45%",
+              scrub: 0.6,
+              invalidateOnRefresh: true,
+              onRefresh: (self) => { measure(); applyMorph(manualP ?? self.progress); },
+              onUpdate: (self) => { if (manualP === null) { tw.p = self.progress; applyMorph(self.progress); } },
+            });
+            return () => { st.kill(); applyMorphFn = null; cards.forEach((c) => { c.style.transform = ""; c.style.zIndex = ""; }); };
+          });
+        }
+
+        const btnRib = document.getElementById("btn-mode-ribbon");
+        const btnGrd = document.getElementById("btn-mode-grid");
+        const btnAuto = document.getElementById("btn-ribbon-auto");
+        let manualP = null;
+        const tw = { p: 0 };
+        let applyMorphFn = null;
+
+        function syncModePills(phase) {
+          if (btnRib) btnRib.className = `px-2.5 h-6 rounded-full text-[9.5px] cursor-pointer transition-colors ${phase === "3D RIBBON" ? "bg-[#111214] text-white" : "text-[#111214]/65 hover:text-[#111214]"}`;
+          if (btnGrd) btnGrd.className = `px-2.5 h-6 rounded-full text-[9.5px] cursor-pointer transition-colors ${phase === "3×2 GRID" ? "bg-[#111214] text-white" : "text-[#111214]/65 hover:text-[#111214]"}`;
+        }
+        function scrubTo(target) {
+          manualP = Math.max(0, Math.min(1, target));
+          btnAuto?.classList.remove("hidden");
+          gsap.killTweensOf(tw);
+          gsap.to(tw, { p: manualP, duration: 0.65, ease: "power3.out", onUpdate: () => { if (applyMorphFn) applyMorphFn(tw.p); } });
+        }
+        btnRib?.addEventListener("click", () => scrubTo(0.18));
+        btnGrd?.addEventListener("click", () => scrubTo(1));
+        document.getElementById("btn-ribbon-prev")?.addEventListener("click", () => scrubTo((manualP ?? tw.p) - 0.28));
+        document.getElementById("btn-ribbon-next")?.addEventListener("click", () => scrubTo((manualP ?? tw.p) + 0.28));
+        btnAuto?.addEventListener("click", () => { manualP = null; btnAuto.classList.add("hidden"); ScrollTrigger.refresh(); });
+
+        refreshCuratedMotion = buildCuratedCards;
+        buildCuratedCards();
+      })();
+
+      /* ---------------- LIVE WIB CLOCK & INTERACTIVE SCANLINE WORDMARK ---------------- */
+      function updateWib() {
+        try {
+          const s = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+          document.getElementById("wib-clock").textContent = s.replace(".", ":");
+        } catch {}
+      }
+      updateWib(); setInterval(updateWib, 15000);
+
+      (function initScanline() {
+        const canvas = document.getElementById("scanline-canvas");
+        const wrap = document.getElementById("scanline-wrap");
+        const ctx = canvas.getContext("2d");
+        const mask = document.createElement("canvas");
+        const mctx = mask.getContext("2d");
+        let w = wrap.clientWidth || window.innerWidth, h = 220, dpr = Math.min(devicePixelRatio || 1, 2);
+        let rows = [];
+        const ptr = { x: -999, y: -999, active: false };
+
+        function build() {
+          w = wrap.clientWidth || window.innerWidth;
+          h = Math.max(130, Math.min(260, Math.round(w * 0.195)));
+          dpr = Math.min(devicePixelRatio || 1, 2);
+          canvas.width = w * dpr; canvas.height = h * dpr;
+          canvas.style.width = w + "px"; canvas.style.height = h + "px";
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          mask.width = w; mask.height = h;
+          mctx.clearRect(0, 0, w, h); mctx.fillStyle = "#ffffff";
+          mctx.textAlign = "center"; mctx.textBaseline = "middle";
+          const fs = Math.min(h * 1.16, w * 0.265);
+          mctx.font = `700 ${fs}px "Inter", sans-serif`;
+          mctx.fillText("SECOND", w / 2, h * 0.54);
+          const data = mctx.getImageData(0, 0, w, h).data;
+          const gap = Math.max(6, Math.round(h / 30));
+          rows = [];
+          for (let y = 4; y < h - 2; y += gap) {
+            const segs = []; let inside = false, sx = 0;
+            for (let x = 0; x < w; x += 2) {
+              const a = data[(y * w + x) * 4 + 3];
+              if (a > 110 && !inside) { inside = true; sx = x; }
+              else if (a <= 110 && inside) { inside = false; segs.push([sx, x]); }
+            }
+            if (inside) segs.push([sx, w]);
+            if (segs.length) rows.push({ y, segs, off: 0, vel: 0, heat: 0 });
+          }
+        }
+        build();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(build);
+        window.addEventListener("resize", build);
+
+        wrap.addEventListener("pointermove", (e) => {
+          const r = wrap.getBoundingClientRect();
+          ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; ptr.active = true;
+        });
+        wrap.addEventListener("pointerleave", () => { ptr.active = false; });
+
+        function frame() {
+          ctx.clearRect(0, 0, w, h);
+          rows.forEach((row, idx) => {
+            if (ptr.active && Math.abs(ptr.y - row.y) < 26) {
+              const inf = 1 - Math.abs(ptr.y - row.y) / 26;
+              row.vel += (ptr.x < w * 0.5 ? 1 : -1) * inf * 3.8;
+              if (row.heat < 0.3 && inf > 0.72) sound.pluck(idx / Math.max(1, rows.length));
+              row.heat = Math.min(1, row.heat + 0.14);
+            }
+            row.vel += -row.off * 0.11; row.vel *= 0.84; row.off += row.vel; row.heat = Math.max(0, row.heat - 0.035);
+            ctx.strokeStyle = row.heat > 0.05 ? `rgba(255,92,56,${0.38 + row.heat * 0.6})` : "rgba(255,255,255,0.34)";
+            ctx.lineWidth = row.heat > 0.05 ? 1.45 : 1.05;
+            ctx.beginPath();
+            row.segs.forEach(([x1, x2]) => { ctx.moveTo(x1 + row.off, row.y); ctx.lineTo(x2 + row.off, row.y); });
+            ctx.stroke();
+          });
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+
+      /* ---------------- INTERACTIVE NEGO & SELL MODALS ---------------- */
+      const negoModal = document.getElementById("nego-modal");
+      const negoCard = document.getElementById("nego-modal-card");
+      negoModal.addEventListener("click", closeNegoModal);
+      negoCard.addEventListener("click", (e) => e.stopPropagation());
+
+      function closeNegoModal() { negoModal.classList.add("hidden"); lenis.start(); }
+      function openNegoModal(item) {
+        let offer = Math.round(item.price * 0.92);
+        let state = "idle";
+        let chatMsgs = [];
+        let fulfillment = "delivery";
+        let courier = "J&T";
+        let meetupPlace = "";
+        let payment = "qris";
+        let threadId = null;
+        let orderCode = "";
+        let modalErr = "";
+        lenis.stop();
+        negoModal.classList.remove("hidden");
+
+        function syncThread(nextState) {
+          threadId = upsertNegoThread({ item, offer, messages: chatMsgs, offerState: nextState });
+        }
+
+        function finishOrder(finalPrice) {
+          if (!hasActiveAccount()) {
+            closeNegoModal();
+            try { sessionStorage.setItem("bekas_post_login_intent", "dashboard"); } catch {}
+            navigateWithShutter("./login.html?next=dashboard", "to-login");
+            return;
+          }
+          const place = meetupPlace.trim() || `Area ${item.city} · Hari ini 19:00`;
+          const res = checkoutItemsToStore({
+            items: [{ ...item, price: finalPrice, selected: true, note: "" }],
+            method: fulfillment,
+            payment,
+            courier,
+            meetupPlace: place,
+          });
+          if (!res.ok) { modalErr = res.error; paint(); return; }
+          modalErr = "";
+          orderCode = res.orderCodes[0] || "";
+          offer = finalPrice;
+          state = "reserved";
+          showCartToast(`"${item.title}" terjual (${orderCode}) • postingan otomatis dihapus`);
+          paint();
+        }
+
+        function paint() {
+          const isFav = savedIds.includes(item.id);
+          const loggedIn = hasActiveAccount();
+          const bal = readBalance();
+          const payOptions = loggedIn
+            ? [{ id: "qris", label: "QRIS" }, { id: "va", label: "Transfer VA" }, { id: "saldo", label: "Saldo Dompet" }]
+            : [{ id: "qris", label: "QRIS" }, { id: "va", label: "Transfer VA" }];
+          if (!loggedIn && payment === "saldo") payment = "qris";
+          const totals = calcDeliveryTotals(fulfillment, courier, 1, offer);
+
+          negoCard.innerHTML = `
+            <div class="relative h-52 sm:h-60 w-full bg-black">
+              <img src="${item.image}" alt="${escH(item.title)}" class="w-full h-full object-cover opacity-85" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#111214] via-transparent to-black/40"></div>
+              <div class="absolute top-4 right-4 flex items-center gap-2">
+                <button type="button" id="nego-fav" aria-label="Favorit" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${isFav ? "bg-[#d9432b] text-white" : "bg-black/60 text-white hover:bg-white hover:text-[#111214]"}"><i data-lucide="heart" class="w-4 h-4"></i></button>
+                <button type="button" id="nego-close" class="w-9 h-9 rounded-full bg-black/60 text-white hover:bg-white hover:text-[#111214] flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+              </div>
+              <div class="absolute bottom-4 left-6 right-6 flex items-end justify-between gap-4">
+                <div>
+                  <span class="font-mono text-[10px] tracking-[0.12em] uppercase text-[#ff4b2f]">${escH(item.category)} • ${escH(item.condition)}</span>
+                  <h3 class="text-[22px] sm:text-[26px] tracking-[-0.03em] font-medium leading-tight mt-0.5">${escH(item.title)}</h3>
+                </div>
+                <span class="inline-flex items-center gap-1 font-mono text-[10px] text-white/75 shrink-0">${escH(item.city)}</span>
+              </div>
+            </div>
+            <div class="p-6 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+                <div>
+                  <span class="font-mono text-[10px] uppercase tracking-[0.1em] text-white/50 block">HARGA PENJUAL (${escH(item.seller)})</span>
+                  <div class="flex items-baseline gap-3">
+                    <span class="font-display text-[26px] font-semibold tracking-[-0.03em]">${rupiah(item.price)}</span>
+                    <span class="text-[12px] text-[#2dd4bf] tabular-nums">Net ${rupiah(item.minOffer)}</span>
+                  </div>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 font-mono text-[10px] uppercase tracking-[0.08em] text-white/85">POTONGAN ${rupiah(TRANSACTION_FEE)} · PAJAK KURIR ${rupiah(DELIVERY_TAX_FEE)}</span>
+              </div>
+              <div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 text-[13px] text-white/75 space-y-1">
+                <div class="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">CATATAN KONDISI &amp; MINUS</div>
+                <p>${escH(item.conditionNotes)}</p>
+              </div>
+              ${state === "reserved" ? `
+                <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-4 space-y-3">
+                  <div class="text-emerald-300 font-mono text-[11px] uppercase tracking-[0.1em]">✓ ${fulfillment === "meetup" ? "DEAL KETEMUAN (COD) TERJADWAL" : "PESANAN ESCROW DIBUAT"} ${orderCode ? "· " + orderCode : ""}</div>
+                  <p class="text-[13px] text-white/80">Harga deal <strong class="text-white">${rupiah(offer)}</strong> + potongan transaksi <strong class="text-white">${rupiah(TRANSACTION_FEE)}</strong> = total <strong class="text-emerald-300">${rupiah(totals.grandTotal)}</strong>. ${fulfillment === "meetup" ? `Ketemuan langsung di ${escH(meetupPlace.trim() || `Area ${item.city}`)} (ongkir Rp 0 · pajak Rp 0).` : `Pengiriman kurir ${escH(courier)} (${rupiah(totals.shipEach)}) + pajak pengiriman ${rupiah(totals.taxEach)} terlacak dengan proteksi escrow.`} Postingan otomatis dihapus karena terjual.</p>
+                  ${renderJourneyMini(buildJourneySteps({ stage: fulfillment === "meetup" ? "DELIVERED" : "PAID_IN_ESCROW", fulfillmentMethod: fulfillment, courier, meetupLocation: meetupPlace.trim() || `Area ${item.city}` }))}
+                  <button type="button" id="nego-go-orders" class="px-4 py-2 rounded-full bg-white text-[#111214] font-mono text-[10.5px] uppercase tracking-[0.08em] font-medium cursor-pointer">Lacak Pengiriman di Dashboard →</button>
+                </div>
+              ` : `
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.1em] text-white/60">
+                    <span>TAWAR HARGA (NET PENJUAL: ${rupiah(item.minOffer)})</span>
+                    <span id="nego-val" class="text-white text-xs tabular-nums">${rupiah(offer)}</span>
+                  </div>
+                  <input id="nego-range" type="range" min="${Math.round(item.price * 0.55)}" max="${Math.round(item.price * 1.1)}" step="50000" value="${offer}" class="w-full accent-[#d9432b] cursor-pointer" />
+                  ${state === "chatting" ? `
+                    <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
+                      <div class="max-h-36 overflow-y-auto space-y-2 pr-1">
+                        ${chatMsgs.map((m) => `<div class="flex ${m.sender === "buyer" ? "justify-end" : "justify-start"}"><div class="max-w-[85%] rounded-xl px-3 py-2 text-[12px] leading-relaxed ${m.sender === "buyer" ? "bg-white text-[#111214]" : "bg-white/10 text-white/90"}">${escH(m.text)}</div></div>`).join("")}
+                      </div>
+                      <form id="nego-chat-form" class="flex items-center gap-2">
+                        <input id="nego-chat-in" type="text" placeholder="Chat penjual / ketik nominal kesepakatan..." class="flex-1 h-9 rounded-full bg-black/40 border border-white/15 px-3.5 text-[12px] text-white placeholder:text-white/40 focus:outline-none" />
+                        <button type="submit" class="w-9 h-9 rounded-full bg-white text-[#111214] flex items-center justify-center shrink-0 cursor-pointer"><i data-lucide="send" class="w-3.5 h-3.5"></i></button>
+                      </form>
+                      <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button id="nego-take-net" type="button" class="px-3 h-7 rounded-full border border-white/20 text-[11px] text-white/85 hover:border-white cursor-pointer">Ambil Harga Net (${rupiah(item.minOffer)})</button>
+                        <button id="nego-agree" type="button" class="px-3 h-7 rounded-full bg-[#d9432b] text-white text-[11px] font-medium cursor-pointer">Sepakati ${rupiah(offer)}</button>
+                        ${threadId ? `<button id="nego-go-chat" type="button" class="ml-auto text-[11px] text-white/65 hover:text-white underline cursor-pointer">Lanjut di Dashboard Chat →</button>` : ""}
+                      </div>
+                    </div>
+                  ` : ""}
+                  ${state === "accepted" ? `
+                    <div class="space-y-2.5">
+                      <div class="text-[12.5px] text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-lg px-3.5 py-2.5">Harga sepakat <strong>${rupiah(offer)}</strong> siap diproses (+ potongan transaksi <strong>${rupiah(TRANSACTION_FEE)}</strong>${fulfillment === "delivery" ? ` + ongkir ${escH(courier)} ${rupiah(totals.shipEach)} + pajak pengiriman ${rupiah(totals.taxEach)}` : " · bebas pajak pengiriman"}). Pilih cara deal &amp; pembayaran:</div>
+                      <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-nf="delivery" class="h-9 rounded-full border text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${fulfillment === "delivery" ? "bg-white text-[#111214] border-white" : "border-white/20 text-white/75"}"><i data-lucide="truck" class="w-3.5 h-3.5"></i><span>Delivery (Kurir)</span></button>
+                        <button type="button" data-nf="meetup" class="h-9 rounded-full border text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${fulfillment === "meetup" ? "bg-white text-[#111214] border-white" : "border-white/20 text-white/75"}"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>Ketemuan (COD)</span></button>
+                      </div>
+                      ${fulfillment === "meetup"
+                        ? `<input id="nego-meetup-in" type="text" value="${meetupPlace.replace(/"/g, "&quot;")}" placeholder="Titik ketemuan (mis. Area ${escH(item.city)} · 19:00)" class="w-full h-9 rounded-xl bg-black/40 border border-white/15 px-3.5 text-[12px] text-white placeholder:text-white/40 focus:outline-none" />`
+                        : `<div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]"><span class="text-white/55">Kurir (+pajak ${rupiah(DELIVERY_TAX_FEE)})</span><div class="flex flex-wrap gap-1">${DELIVERY_COURIERS.map((c) => `<button type="button" data-nc="${c}" class="px-2.5 h-6 rounded-full border text-[10.5px] cursor-pointer ${courier === c ? "border-[#d9432b] bg-[#d9432b]/15 text-[#ff6b52] font-medium" : "border-white/20 text-white/65"}">${c} · ${COURIER_FEES[c] / 1000}rb</button>`).join("")}</div></div>`}
+                      <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <span class="text-white/55">Metode Bayar ${payment === "saldo" && loggedIn ? `(Saldo ${rupiah(bal)})` : ""}</span>
+                        <div class="flex gap-1">${payOptions.map((m) => `<button type="button" data-npay="${m.id}" class="px-2.5 h-7 rounded-full border text-[11px] cursor-pointer ${payment === m.id ? "border-[#d9432b] bg-[#d9432b]/15 text-[#ff6b52] font-medium" : "border-white/20 text-white/70"}">${m.label}</button>`).join("")}</div>
+                      </div>
+                    </div>
+                  ` : ""}
+                  ${modalErr ? `<div role="alert" class="px-3.5 py-2.5 rounded-lg bg-[#d9432b]/15 border border-[#d9432b]/40 text-[12px] text-[#ff8b78]">${escH(modalErr)}</div>` : ""}
+                  <div class="flex flex-wrap items-center gap-3 pt-2">
+                    ${state !== "accepted"
+                      ? `<button id="nego-send" type="button" class="flex-1 py-3 px-5 rounded-full bg-white text-[#111214] font-mono text-[11px] tracking-[0.08em] uppercase font-medium hover:bg-[#e6e4e2] cursor-pointer">${state === "chatting" ? "UPDATE TAWARAN DI CHAT" : "AJUKAN NEGO & CHAT"}</button>`
+                      : `<button id="nego-pay" type="button" class="flex-1 py-3 px-5 rounded-full bg-[#d9432b] text-white font-mono text-[11px] tracking-[0.08em] uppercase font-medium hover:bg-[#ff4b2f] cursor-pointer">${!loggedIn ? "MASUK UNTUK CHECKOUT →" : `${fulfillment === "meetup" ? "DEAL KETEMUAN" : `DELIVERY ${escH(courier)}`} (${rupiah(totals.grandTotal)})`}</button>`}
+                    <button id="nego-cart" type="button" class="py-3 px-4 rounded-full border font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer ${loggedIn && cartItems.some((x) => x.id === item.id) ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300" : "border-white/25 text-white hover:border-white"}">${loggedIn && cartItems.some((x) => x.id === item.id) ? "✓ KERANJANG" : "+ KERANJANG"}</button>
+                    <button id="nego-buy" type="button" class="py-3 px-5 rounded-full border border-white/25 text-white font-mono text-[11px] tracking-[0.08em] uppercase hover:border-white cursor-pointer">BELI LANGSUNG</button>
+                  </div>
+                </div>
+              `}
+            </div>
+          `;
+          if (window.lucide) window.lucide.createIcons();
+          document.getElementById("nego-close").addEventListener("click", closeNegoModal);
+          document.getElementById("nego-fav")?.addEventListener("click", () => {
+            const has = savedIds.includes(item.id);
+            savedIds = has ? savedIds.filter((x) => x !== item.id) : [...savedIds, item.id];
+            writeSavedIds(savedIds);
+            renderShowcase();
+      showcaseReady = true;
+            showCartToast(has ? "Dihapus dari Favorit" : "Disimpan ke Favorit Dashboard");
+            paint();
+          });
+          document.getElementById("nego-go-orders")?.addEventListener("click", () => {
+            setDashboardTarget({ tab: "transaksi", txSub: "pesanan" });
+            closeNegoModal();
+            navigateWithShutter("./dashboard.html", "to-dashboard");
+          });
+          document.getElementById("nego-go-chat")?.addEventListener("click", () => {
+            setDashboardTarget({ tab: "transaksi", txSub: "nego", threadId });
+            closeNegoModal();
+            navigateWithShutter("./dashboard.html", "to-dashboard");
+          });
+          document.getElementById("nego-cart")?.addEventListener("click", () => {
+            if (!hasActiveAccount()) {
+              closeNegoModal();
+              try { sessionStorage.setItem("bekas_post_login_intent", "cart"); } catch {}
+              navigateWithShutter("./login.html?next=cart", "to-login");
+              return;
+            }
+            if (cartItems.some((x) => x.id === item.id)) { closeNegoModal(); openCartDrawer(); }
+            else { addToCart(item); paint(); }
+          });
+          const rng = document.getElementById("nego-range");
+          if (rng) rng.addEventListener("input", (e) => { offer = Number(e.target.value); document.getElementById("nego-val").textContent = rupiah(offer); const ag = document.getElementById("nego-agree"); if (ag) ag.textContent = "Sepakati " + rupiah(offer); if (state === "accepted") { state = "idle"; paint(); } });
+          document.getElementById("nego-send")?.addEventListener("click", () => {
+            sound.tick(560);
+            if (offer === item.minOffer) {
+              chatMsgs = [{ sender: "buyer", text: `Saya ambil langsung harga net ${rupiah(offer)} ya kak!`, offerAmount: offer }, { sender: "seller", text: `Deal disepakati di harga net ${rupiah(offer)}! Silakan lanjut checkout escrow.`, isNetPrice: true }];
+              syncThread("ACCEPTED");
+              state = "accepted";
+              paint();
+              return;
+            }
+            const rel = offer < item.minOffer ? `di bawah harga net (${rupiah(item.minOffer)})` : `di atas harga net (${rupiah(item.minOffer)})`;
+            chatMsgs = [
+              { sender: "buyer", text: `Halo kak, boleh nego di ${rupiah(offer)}?`, offerAmount: offer },
+              { sender: "seller", text: `Harga net / pas saya di ${rupiah(item.minOffer)} ya kak. Karena tawaran ${rel}, yuk kita obrolin & tentukan harga sepakat di chat ini!` },
+            ];
+            syncThread("PENDING");
+            state = "chatting";
+            paint();
+          });
+          document.getElementById("nego-chat-form")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const v = document.getElementById("nego-chat-in").value.trim();
+            if (!v) return;
+            const numMatch = v.replace(/\./g, "").match(/\d{5,}/);
+            if (numMatch) offer = Number(numMatch[0]);
+            chatMsgs.push({ sender: "buyer", text: v, offerAmount: numMatch ? offer : undefined }, { sender: "seller", text: `Oke kak, kalau sepakat di ${rupiah(offer)} + potongan transaksi ${rupiah(TRANSACTION_FEE)}, saya kunci harganya sekarang ya!` });
+            syncThread("COUNTERED");
+            paint();
+          });
+          document.getElementById("nego-take-net")?.addEventListener("click", () => {
+            offer = item.minOffer;
+            chatMsgs.push({ sender: "system", text: `Sepakat di harga net ${rupiah(offer)}.` });
+            syncThread("ACCEPTED");
+            state = "accepted";
+            paint();
+          });
+          document.getElementById("nego-agree")?.addEventListener("click", () => {
+            chatMsgs.push({ sender: "system", text: `Deal disepakati di ${rupiah(offer)}.` });
+            syncThread("ACCEPTED");
+            state = "accepted";
+            paint();
+          });
+          negoCard.querySelectorAll("[data-nf]").forEach((b) => b.addEventListener("click", () => { fulfillment = b.getAttribute("data-nf"); modalErr = ""; paint(); }));
+          negoCard.querySelectorAll("[data-nc]").forEach((b) => b.addEventListener("click", () => { courier = b.getAttribute("data-nc"); modalErr = ""; paint(); }));
+          negoCard.querySelectorAll("[data-npay]").forEach((b) => b.addEventListener("click", () => { payment = b.getAttribute("data-npay"); modalErr = ""; paint(); }));
+          document.getElementById("nego-meetup-in")?.addEventListener("input", (e) => { meetupPlace = e.target.value; });
+          document.getElementById("nego-pay")?.addEventListener("click", () => { sound.tick(680); finishOrder(offer); });
+          document.getElementById("nego-buy")?.addEventListener("click", () => { sound.tick(680); finishOrder(item.price); });
+        }
+        paint();
+      }
+
+      const sellModal = document.getElementById("sell-modal");
+      const sellBody = document.getElementById("sell-modal-body");
+      function closeSellModal() { sellModal.classList.add("hidden"); lenis.start(); }
+      function openSellModal() {
+        if (!hasActiveAccount()) {
+          try { sessionStorage.setItem("bekas_post_login_intent", "sell"); } catch {}
+          navigateWithShutter("./login.html?next=sell", "to-login");
+          return;
+        }
+        closeMenu();
+        lenis.stop();
+        sellModal.classList.remove("hidden");
+        const currentBal = readBalance();
+        let sellPhotoData = null;
+        sellBody.innerHTML = `
+          <form id="sell-form" class="space-y-4">
+            <div id="sell-photo-zone">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="sell-photo-in" class="font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65">FOTO BARANG YANG DIJUAL</label>
+                <span class="px-2 py-0.5 rounded-full bg-[#d9432b]/15 text-[#d9432b] font-mono text-[9px] font-medium uppercase tracking-[0.1em]">WAJIB</span>
+              </div>
+              <input id="sell-photo-in" type="file" accept="image/*" class="sr-only" />
+              <div id="sell-photo-drop" role="button" tabindex="0" class="rounded-xl border-2 border-dashed border-black/20 bg-white/75 hover:border-[#111214]/55 hover:bg-white p-5 text-center transition-colors cursor-pointer">
+                <div class="w-10 h-10 rounded-full bg-black/10 text-[#111214] flex items-center justify-center mx-auto mb-2"><i data-lucide="camera" class="w-4 h-4"></i></div>
+                <p class="text-[13px] font-medium text-[#111214]">Unggah foto barang yang mau dijual</p>
+                <p class="text-[11.5px] text-[#111214]/60 mt-0.5">Klik pilih file atau seret foto ke sini · JPG, PNG, WEBP (maks. 5 MB)</p>
+              </div>
+              <div id="sell-photo-preview-wrap" class="hidden relative rounded-xl overflow-hidden border border-black/15 bg-black/5">
+                <img id="sell-photo-preview" src="" alt="Preview foto barang" class="w-full h-40 object-cover" />
+                <div class="px-3 py-2 bg-white/95 border-t border-black/10 flex items-center justify-between gap-2">
+                  <span id="sell-photo-meta" class="text-[11.5px] text-[#111214]/75 truncate"></span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="sell-photo-change" class="px-2.5 py-1 rounded-full bg-black/10 hover:bg-black/20 text-[10.5px] font-medium cursor-pointer">Ganti Foto</button>
+                    <button type="button" id="sell-photo-clear" aria-label="Hapus foto barang" class="w-7 h-7 rounded-full bg-black/10 hover:bg-[#d9432b] hover:text-white flex items-center justify-center transition-colors cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              </div>
+              <p id="sell-photo-err" role="alert" class="hidden mt-1.5 text-[12px] font-medium text-[#d9432b]"></p>
+            </div>
+            <div>
+              <label class="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1.5">NAMA BARANG</label>
+              <input id="sell-title" type="text" required placeholder="Contoh: Sony WH-1000XM5 Mulus Lengkap Dus" class="w-full rounded-lg bg-white border border-black/15 px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#111214]" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1.5">KATEGORI</label>
+                <select id="sell-cat" class="w-full rounded-lg bg-white border border-black/15 px-3 py-2.5 text-[13.5px]"><option>Elektronik</option><option>Fashion</option><option>Furnitur</option><option>Hobi</option><option>Otomotif</option><option>Olahraga</option><option>Koleksi</option></select>
+              </div>
+              <div>
+                <label class="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1.5">KONDISI BARANG</label>
+                <select id="sell-cond" class="w-full rounded-lg bg-white border border-black/15 px-3 py-2.5 text-[13.5px]"><option>Seperti Baru</option><option selected>Sangat Baik</option><option>Baik</option><option>Layak Pakai</option></select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1.5">HARGA JUAL (RP)</label>
+                <input id="sell-price" type="number" min="10000" step="1000" value="2500000" required class="w-full rounded-lg bg-white border border-black/15 px-3.5 py-2.5 text-[14px]" />
+              </div>
+              <div>
+                <label class="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1.5">HARGA NET / PAS (RP)</label>
+                <input id="sell-net" type="number" min="10000" step="1000" value="2250000" required class="w-full rounded-lg bg-white border border-black/15 px-3.5 py-2.5 text-[14px]" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2.5 rounded-lg bg-white/75 border border-black/10 px-3.5 py-2.5 cursor-pointer">
+              <input id="sell-nego-cb" type="checkbox" checked class="accent-[#d9432b] w-4 h-4" />
+              <span class="font-mono text-[10px] uppercase tracking-[0.08em]">AKTIFKAN NEGO &amp; CHAT HARGA</span>
+            </label>
+            <div class="rounded-xl bg-white/80 border border-black/10 px-3.5 py-2.5 text-[12px] space-y-1">
+              <div class="flex items-center justify-between"><span class="text-[#111214]/65">Potongan posting jualan</span><strong class="text-[#d9432b] tabular-nums">-${rupiah(POSTING_FEE)}</strong></div>
+              <div class="flex items-center justify-between"><span class="text-[#111214]/65">Potongan setiap transaksi</span><strong class="tabular-nums">${rupiah(TRANSACTION_FEE)}</strong></div>
+              <div class="flex items-center justify-between"><span class="text-[#111214]/65">Pajak pengiriman (Kurir)</span><strong class="tabular-nums">${rupiah(DELIVERY_TAX_FEE)}</strong></div>
+              <div class="pt-1 border-t border-black/10 flex items-center justify-between"><span class="text-[#111214]/65">Saldo dompet setelah posting</span><strong id="sell-modal-balance" class="tabular-nums ${currentBal < POSTING_FEE ? "text-[#d9432b]" : ""}">${rupiah(Math.max(0, currentBal - POSTING_FEE))}</strong></div>
+            </div>
+            <p id="sell-form-err" role="alert" class="hidden text-[12px] font-medium text-[#d9432b]"></p>
+            <button type="submit" class="w-full py-3.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.1em] uppercase hover:bg-[#d9432b] transition-colors cursor-pointer">TAYANGKAN IKLAN (-${rupiah(POSTING_FEE)}) →</button>
+          </form>
+        `;
+        if (window.lucide) window.lucide.createIcons();
+        const photoIn = document.getElementById("sell-photo-in");
+        const photoDrop = document.getElementById("sell-photo-drop");
+        const photoWrap = document.getElementById("sell-photo-preview-wrap");
+        const photoImg = document.getElementById("sell-photo-preview");
+        const photoMetaEl = document.getElementById("sell-photo-meta");
+        const photoErr = document.getElementById("sell-photo-err");
+        const formErr = document.getElementById("sell-form-err");
+        const showPhotoErr = (msg) => {
+          photoErr.textContent = msg;
+          photoErr.classList.remove("hidden");
+          photoDrop.classList.add("border-[#d9432b]", "bg-[#d9432b]/10");
+        };
+        const clearPhotoErr = () => {
+          photoErr.textContent = "";
+          photoErr.classList.add("hidden");
+          photoDrop.classList.remove("border-[#d9432b]", "bg-[#d9432b]/10");
+        };
+        const handlePhotoFile = async (file) => {
+          if (!file) return;
+          if (!file.type.startsWith("image/")) { showPhotoErr("Format file harus berupa gambar (JPG, PNG, atau WEBP)."); return; }
+          if (file.size > 5 * 1024 * 1024) { showPhotoErr("Ukuran foto maksimal 5 MB."); return; }
+          try {
+            const { dataUrl, sizeKb } = await compressPhotoFile(file);
+            sellPhotoData = dataUrl;
+            photoImg.src = sellPhotoData;
+            photoMetaEl.textContent = `${file.name} · ${sizeKb >= 1024 ? (sizeKb / 1024).toFixed(1) + " MB" : sizeKb + " KB"}`;
+            photoDrop.classList.add("hidden");
+            photoWrap.classList.remove("hidden");
+            clearPhotoErr();
+          } catch {
+            showPhotoErr("Gagal membaca file foto. Coba pilih foto lain.");
+          }
+        };
+        photoDrop.addEventListener("click", () => photoIn.click());
+        photoDrop.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); photoIn.click(); } });
+        photoDrop.addEventListener("dragover", (ev) => { ev.preventDefault(); photoDrop.classList.add("border-[#111214]", "bg-white"); });
+        photoDrop.addEventListener("dragleave", () => { photoDrop.classList.remove("border-[#111214]", "bg-white"); });
+        photoDrop.addEventListener("drop", (ev) => { ev.preventDefault(); photoDrop.classList.remove("border-[#111214]", "bg-white"); handlePhotoFile(ev.dataTransfer.files?.[0]); });
+        photoIn.addEventListener("change", () => handlePhotoFile(photoIn.files?.[0]));
+        document.getElementById("sell-photo-change").addEventListener("click", () => photoIn.click());
+        document.getElementById("sell-photo-clear").addEventListener("click", () => {
+          sellPhotoData = null;
+          photoIn.value = "";
+          photoImg.src = "";
+          photoWrap.classList.add("hidden");
+          photoDrop.classList.remove("hidden");
+        });
+
+        const sp = document.getElementById("sell-price"), sn = document.getElementById("sell-net"), sc = document.getElementById("sell-nego-cb");
+        sp.addEventListener("input", () => { const v = Number(sp.value) || 0; sn.value = sc.checked ? String(Math.round(v * 0.9)) : String(v); });
+        sc.addEventListener("change", () => { sn.disabled = !sc.checked; if (!sc.checked) sn.value = sp.value; });
+        document.getElementById("sell-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!sellPhotoData) {
+            showPhotoErr("Foto barang wajib diunggah sebelum menayangkan iklan.");
+            document.getElementById("sell-photo-zone")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+          }
+          const t = (document.getElementById("sell-title").value || "").trim() || "Barang Preloved";
+          const cat = document.getElementById("sell-cat").value || "Elektronik";
+          const cond = document.getElementById("sell-cond").value || "Sangat Baik";
+          const p = Math.max(10000, Number(sp.value) || 0);
+          const np = sc.checked ? Math.min(p, Math.max(10000, Number(sn.value) || p)) : p;
+          const res = publishListingToStore({ title: t, category: cat, condition: cond, price: p, netPrice: np, negotiable: sc.checked, image: sellPhotoData });
+          if (!res.ok) {
+            formErr.textContent = res.error;
+            formErr.classList.remove("hidden");
+            return;
+          }
+          formErr.classList.add("hidden");
+          sound.tick(640);
+          sellBody.innerHTML = `
+            <div class="py-5 text-center space-y-4 animate-fadeIn">
+              <div class="relative mx-auto w-full max-w-[260px] aspect-[16/10] rounded-xl overflow-hidden border border-black/15 shadow-sm">
+                <img id="sell-done-img" src="" alt="Foto barang" class="w-full h-full object-cover" />
+                <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/65 text-white font-mono text-[9px] uppercase tracking-[0.1em]">FOTO TERLAMPIR</span>
+              </div>
+              <div class="w-11 h-11 rounded-full bg-[#111214] text-[#ff4b2f] flex items-center justify-center mx-auto text-lg">✓</div>
+              <div>
+                <span class="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-700">STATUS: ACTIVE • TAYANG DI KATALOG</span>
+                <h4 class="text-[22px] tracking-[-0.02em] font-medium mt-1">Iklan tayang &amp; tersinkron!</h4>
+                <p class="text-[13px] text-[#111214]/70 mt-1.5 max-w-sm mx-auto">Iklan <strong id="sell-done-title"></strong> (${rupiah(p)} · Net ${rupiah(np)}) sudah masuk Katalog &amp; Toko Saya Dashboard. Saldo tersisa <strong>${rupiah(res.newBalance)}</strong> (-${rupiah(POSTING_FEE)} posting).</p>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <button type="button" id="sell-go-toko" class="px-5 py-2.5 rounded-full bg-[#d9432b] text-white font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer">LIHAT DI TOKO SAYA →</button>
+                <button type="button" id="sell-done-btn" class="px-5 py-2.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer">KEMBALI KE HALAMAN</button>
+              </div>
+            </div>
+          `;
+          document.getElementById("sell-done-img").src = sellPhotoData;
+          document.getElementById("sell-done-title").textContent = t;
+          document.getElementById("sell-go-toko").addEventListener("click", () => {
+            setDashboardTarget({ tab: "toko", focusId: "listing-" + res.listing.id });
+            closeSellModal();
+            navigateWithShutter("./dashboard.html", "to-dashboard");
+          });
+          document.getElementById("sell-done-btn").addEventListener("click", closeSellModal);
+        });
+      }
+      sellModal.addEventListener("click", closeSellModal);
+      document.getElementById("btn-close-sell").addEventListener("click", closeSellModal);
+      document.querySelectorAll("[data-open-sell]").forEach((b) => b.addEventListener("click", () => { sound.tick(600); openSellModal(); }));
+
+      const urlNextParams = new URLSearchParams(window.location.search);
+      if (urlNextParams.get("sell") === "1") {
+        try { window.history.replaceState({}, "", window.location.pathname); } catch {}
+        if (hasActiveAccount()) {
+          setTimeout(openSellModal, 1100);
+        } else {
+          openSellModal();
+        }
+      } else if (urlNextParams.get("cart") === "1") {
+        try { window.history.replaceState({}, "", window.location.pathname); } catch {}
+        if (hasActiveAccount()) {
+          setTimeout(openCartDrawer, 1100);
+        } else {
+          openCartDrawer();
+        }
+      }
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
