@@ -18,6 +18,8 @@ import TriCylinderSculpture from "@/components/TriCylinderSculpture";
 import PageTransitionOverlay, {
   ShutterPhase,
 } from "@/components/PageTransitionOverlay";
+import { SecondApiError, secondApi } from "@/lib/apiClient";
+import { hydrateAllFromBackend } from "@/lib/backendSync";
 
 type AuthTab = "login" | "register";
 type ViewState = "form" | "forgot" | "forgot_sent" | "success";
@@ -221,7 +223,7 @@ export default function LoginPage() {
     setView("success");
   };
 
-  const handlePrimarySubmit = (e: React.FormEvent) => {
+  const handlePrimarySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -231,23 +233,9 @@ export default function LoginPage() {
       return;
     }
 
-    const isBuiltInDemo =
-      authTab === "login" && cleanUser === DEMO_ACCOUNT.username;
-    if (isBuiltInDemo && (!DEMO_PASSWORD || password !== DEMO_PASSWORD)) {
-      setErrorMsg("Username atau kata sandi tidak sesuai.");
-      return;
-    }
-    if (
-      password.length < 6 &&
-      !(isBuiltInDemo && DEMO_PASSWORD && password === DEMO_PASSWORD)
-    ) {
-      setErrorMsg("Kata sandi minimal 6 karakter.");
-      return;
-    }
-
     if (authTab === "register") {
-      if (cleanUser === DEMO_ACCOUNT.username) {
-        setErrorMsg("Username sudah digunakan. Pilih username lain.");
+      if (password.length < 6) {
+        setErrorMsg("Kata sandi minimal 6 karakter.");
         return;
       }
       if (fullName.trim().length < 2) {
@@ -258,73 +246,42 @@ export default function LoginPage() {
         setErrorMsg("Konfirmasi kata sandi tidak cocok.");
         return;
       }
-    }
-
-    if (authTab === "login" && !isBuiltInDemo) {
-      try {
-        const raw = window.localStorage.getItem("bekas_demo_accounts");
-        const accounts: Record<string, StoredDemoAccount> = raw
-          ? JSON.parse(raw)
-          : {};
-        if (!accounts[cleanUser]) {
-          setErrorMsg("Akun belum terdaftar. Pilih Daftar untuk membuat akun.");
-          return;
-        }
-      } catch {
-        setErrorMsg("Data akun tidak dapat dibaca. Coba lagi.");
-        return;
-      }
+    } else if (password.length < 3) {
+      setErrorMsg("Masukkan kata sandi akun Anda.");
+      return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const res =
+        authTab === "register"
+          ? await secondApi.register({
+              username: cleanUser,
+              full_name: fullName.trim(),
+              password,
+              city,
+            })
+          : await secondApi.login(cleanUser, password);
 
-      if (authTab === "register") {
-        const account: StoredDemoAccount = {
-          name: fullName.trim(),
-          username: cleanUser,
-          city,
-        };
-        try {
-          const raw = window.localStorage.getItem("bekas_demo_accounts");
-          const map: Record<string, StoredDemoAccount> = raw
-            ? JSON.parse(raw)
-            : {};
-          map[cleanUser] = account;
-          window.localStorage.setItem(
-            "bekas_demo_accounts",
-            JSON.stringify(map)
-          );
-        } catch {
-          // ignore
-        }
-        completeSession(account);
-        return;
-      }
-
-      if (cleanUser === DEMO_ACCOUNT.username) {
-        completeSession(DEMO_ACCOUNT);
-        return;
-      }
-
-      let existing: StoredDemoAccount | null = null;
-      try {
-        const raw = window.localStorage.getItem("bekas_demo_accounts");
-        if (raw) {
-          const map: Record<string, StoredDemoAccount> = JSON.parse(raw);
-          if (map[cleanUser]) existing = map[cleanUser];
-        }
-      } catch {
-        // ignore
-      }
-
-      if (existing) {
-        completeSession(existing);
+      const u = res.data.user || {};
+      const account: StoredDemoAccount = {
+        name: String(u.full_name || u.name || fullName.trim() || cleanUser),
+        username: String(u.username || cleanUser),
+        city: String(u.city || city || "Jakarta Selatan"),
+      };
+      completeSession(account);
+      void hydrateAllFromBackend();
+    } catch (err) {
+      if (err instanceof SecondApiError) {
+        setErrorMsg(err.message);
       } else {
-        setErrorMsg("Akun belum terdaftar. Pilih Daftar untuk membuat akun.");
+        setErrorMsg(
+          "Gagal terhubung ke server backend MySQL (http://127.0.0.1:8000). Pastikan backend sudah menyala."
+        );
       }
-    }, 420);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleForgotSubmit = (e: React.FormEvent) => {

@@ -76,11 +76,11 @@ export default function KeyFactsSection() {
   }, []);
 
   const safeguards = [
-    { name: "CHAT & NEGO", note: "HARGA DEAL TERCATAT" },
-    { name: "ESCROW", note: "DANA DITAHAN SELAMA TRANSAKSI" },
-    { name: "PRE-MODERASI", note: "LISTING DITINJAU PETUGAS" },
-    { name: "PENGIRIMAN", note: "STATUS PESANAN TERLACAK" },
-    { name: "PENYELESAIAN", note: "ALUR KOMPLAIN TERSTRUKTUR" },
+    { name: "CHAT & NEGO", note: "HARGA SEPAKAT TERCATAT" },
+    { name: "REKENING BERSAMA", note: "DANA AMAN HINGGA BARANG TIBA" },
+    { name: "KURASI PETUGAS", note: "IKLAN & FOTO ASLI DIVERIFIKASI" },
+    { name: "KURIR & COD", note: "LACAK PAKET ATAU KETEMUAN" },
+    { name: "KOMPLAIN & RETUR", note: "PENANGANAN SENGKETA TERSTRUKTUR" },
   ];
 
   return (
@@ -95,7 +95,7 @@ export default function KeyFactsSection() {
             Perlindungan transaksi
           </h2>
           <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/55 hidden sm:inline">
-            STANDAR KEPERCAYAAN C2C
+            STANDAR KEAMANAN JUAL BELI
           </span>
         </div>
 
@@ -108,24 +108,25 @@ export default function KeyFactsSection() {
           >
             <img
               src="/images/camera-dark.jpg"
-              alt="Barang elektronik preloved terkurasi"
+              alt="Kamera dan perangkat elektronik bekas terkurasi"
               className="absolute inset-0 w-full h-full object-cover opacity-70 transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/55" />
 
             <div className="relative z-10 flex items-center justify-between">
               <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-white/80">
-                01 · PRE-MODERATION
+                01 · KURASI IKLAN
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-sm font-mono text-[9px] uppercase tracking-[0.08em]">
                 <ShieldCheck className="w-3 h-3 text-[#ff4b2f]" />
-                APP PETUGAS
+                APP PENGELOLA
               </span>
             </div>
 
             <div className="relative z-10 flex items-end justify-between gap-4">
-              <p className="text-[13px] leading-[1.45] text-white/80 max-w-[180px]">
-                Listing baru ditinjau petugas sebelum ditampilkan di katalog.
+              <p className="text-[13px] leading-[1.45] text-white/80 max-w-[195px]">
+                Setiap iklan baru wajib foto asli dan ditinjau petugas sebelum
+                tampil di katalog.
               </p>
               <span className="font-display font-semibold text-[46px] sm:text-[52px] leading-none tracking-[-0.04em] tabular-nums">
                 01
@@ -136,7 +137,7 @@ export default function KeyFactsSection() {
           {/* Center Card with Signature Pure-White Circular Odometer */}
           <div className="relative min-h-[400px] sm:min-h-[440px] rounded-xl bg-[#dfddd9] border border-black/8 p-6 flex flex-col justify-between items-center text-center">
             <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/65">
-              02 · PEMBAYARAN
+              02 · PEMBAYARAN AMAN
             </span>
 
             <div
@@ -144,7 +145,7 @@ export default function KeyFactsSection() {
               className="w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-white shadow-sm flex flex-col items-center justify-center will-change-transform"
             >
               <span className="font-display font-medium text-[34px] sm:text-[38px] tracking-[-0.04em] leading-none text-[#111214]">
-                ESCROW
+                REKBER
               </span>
               <span className="mt-1.5 font-mono text-[9px] tracking-[0.12em] uppercase text-[#111214]/50">
                 REKENING BERSAMA
@@ -152,8 +153,8 @@ export default function KeyFactsSection() {
             </div>
 
             <p className="text-[13px] leading-[1.5] text-[#111214]/70 max-w-[235px]">
-              Dana ditahan selama transaksi dan diteruskan setelah pesanan selesai
-              sesuai alur platform.
+              Dana pembayaran ditahan aman hingga barang diterima lewat kurir
+              atau ketemuan, lalu diteruskan ke penjual.
             </p>
           </div>
 
@@ -164,7 +165,7 @@ export default function KeyFactsSection() {
           >
             <div className="flex items-center justify-between relative z-10">
               <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-white/75">
-                03 · SENGKETA &amp; RETUR
+                03 · KOMPLAIN &amp; RETUR
               </span>
               <span className="w-2 h-2 rounded-full bg-[#ff4b2f] animate-pulse" />
             </div>
@@ -172,15 +173,15 @@ export default function KeyFactsSection() {
             <div className="relative my-4 flex-1 rounded-lg overflow-hidden bg-[#24262e]">
               <img
                 src="/images/sneakers-blinds.jpg"
-                alt="Kurasi sepatu vintage terverifikasi"
+                alt="Sepatu koleksi bekas terkurasi"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
             </div>
 
             <div className="relative z-10 flex items-end justify-between gap-4">
-              <p className="text-[13px] leading-[1.45] text-white/75 max-w-[165px]">
-                Komplain dan bukti transaksi ditangani melalui alur yang terhubung
-                ke pesanan.
+              <p className="text-[13px] leading-[1.45] text-white/75 max-w-[185px]">
+                Jika barang tidak sesuai deskripsi, pembeli dapat mengajukan
+                komplain beserta bukti langsung dari pesanan.
               </p>
               <span className="font-display font-semibold text-[42px] sm:text-[48px] leading-none tracking-[-0.04em] tabular-nums">
                 03
@@ -192,7 +193,7 @@ export default function KeyFactsSection() {
         {/* Transaction safeguards */}
         <div className="mt-24 text-center">
           <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#111214]/50 mb-8">
-            SATU ALUR YANG JELAS DARI NEGO SAMPAI PESANAN SELESAI
+            SATU ALUR JELAS DARI TAWAR-MENAWAR HINGGA PESANAN SELESAI
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-10 sm:gap-x-14 gap-y-5">
             {safeguards.map((p) => (

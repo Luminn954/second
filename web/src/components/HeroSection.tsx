@@ -434,10 +434,20 @@ export default function HeroSection({
               : "opacity-0 translate-y-6 blur-md"
           }`}
         >
-          Barang second,
+          Barang bekas,
           <br />
-          bermakna lagi.
+          bernilai lagi.
         </h1>
+
+        <p
+          className={`mt-5 max-w-lg text-[14px] sm:text-[15px] leading-[1.6] text-white/65 transition-all duration-1000 delay-100 ${
+            ready ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+          }`}
+        >
+          Jual beli barang bekas layak pakai lintas kategori dengan chat nego
+          langsung, rekening bersama, serta pilihan pengiriman kurir atau
+          ketemuan.
+        </p>
 
         <div
           className={`mt-9 flex flex-wrap items-center gap-7 sm:gap-9 transition-all duration-1000 delay-150 ${
@@ -475,7 +485,7 @@ export default function HeroSection({
         }`}
       >
         <label htmlFor="hero-catalog-search" className="sr-only">
-          Cari barang second
+          Cari barang bekas
         </label>
         <div className="flex min-w-0 flex-1 items-center gap-3 rounded-full border border-white/20 bg-white/[0.04] px-4 py-3 transition-colors focus-within:border-white/50">
           <Search className="h-4 w-4 shrink-0 text-white/55" aria-hidden="true" />
@@ -485,7 +495,7 @@ export default function HeroSection({
             type="search"
             value={searchValue}
             onChange={(event) => setSearchValue(event.target.value)}
-            placeholder="Cari kamera, furnitur, dan lainnya"
+            placeholder="Cari kamera, furnitur, jaket, dan lainnya"
             className="select-text min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-white/45"
           />
         </div>
@@ -505,13 +515,13 @@ export default function HeroSection({
           <button
             type="button"
             onClick={onExploreCatalog}
-            aria-label="Scroll ke bawah"
+            aria-label="Gulir ke katalog"
             className="w-9 h-9 rounded-full border border-white/25 hover:border-white/75 flex items-center justify-center text-white/70 hover:text-white transition-all duration-300 hover:translate-y-0.5 cursor-pointer"
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
           <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-white/40 hidden sm:inline">
-            SCROLL UNTUK EKSPLORASI
+            GULIR UNTUK MENJELAJAH
           </span>
         </div>
 
@@ -546,7 +556,7 @@ export default function HeroSection({
           </button>
           {blastCount > 0 && (
             <span className="font-mono text-[9px] tracking-[0.12em] uppercase text-[#ff4b2f]/80 mt-0.5">
-              PULSE #{blastCount} TERPICU
+              GELOMBANG #{blastCount} TERPICU
             </span>
           )}
         </div>

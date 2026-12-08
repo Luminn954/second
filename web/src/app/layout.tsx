@@ -10,9 +10,9 @@ const inter = Inter({
 });
 
 const SITE_TITLE =
-  "SECOND® — Marketplace Barang Second Terkurasi dengan Escrow & Nego";
+  "SECOND® — Jual Beli Barang Bekas Terkurasi dengan Rekening Bersama & Nego";
 const SITE_DESCRIPTION =
-  "Marketplace barang second lintas kategori dengan kurasi real-time, pencarian pintar, chat nego langsung, dan transaksi aman.";
+  "Platform jual beli barang bekas lintas kategori dengan kurasi petugas, pencarian cepat, chat nego langsung, rekening bersama, serta pilihan pengiriman kurir atau ketemuan.";
 
 export const metadata: Metadata = {
   title: SITE_TITLE,

@@ -178,11 +178,11 @@
   <!-- 5-Column Architectural Shutter Overlay -->
   <div id="page-shutter" data-phase="closed" aria-hidden="true" class="fixed inset-0 z-[130] overflow-hidden select-none">
     <div class="grid grid-cols-5 w-full h-full">
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div></div>
     </div>
     <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
       <div class="overflow-hidden py-2">
@@ -667,6 +667,7 @@
         theme: "dark",
         tab: "beranda",
         txSub: "pesanan",
+        orderRoleFilter: "all",
         category: "Semua",
         searchOpen: false,
         searchQuery: "",
@@ -843,6 +844,7 @@
             condition: item.condition || "Sangat Baik",
             city: item.city || user.city,
             seller: user.name,
+            sellerUsername: item.sellerUsername || user.username,
             summary: "Iklan aktif dari Toko Saya, siap dinego atau checkout escrow.",
             image: item.image || "./web/public/images/camera-dark.jpg",
           }));
@@ -1173,6 +1175,15 @@
         }, 2400);
       }
 
+      function resolveOrderPerspective(o) {
+        const curr = String(user.username || "").trim().toLowerCase();
+        if (curr) {
+          if (o.sellerUsername && String(o.sellerUsername).trim().toLowerCase() === curr) return "seller";
+          if (o.buyerUsername && String(o.buyerUsername).trim().toLowerCase() === curr) return "buyer";
+        }
+        return o.role === "seller" ? "seller" : "buyer";
+      }
+
       /* ---------------- MAIN RENDER ---------------- */
       function render() {
         CATALOG = buildAvailableCatalog();
@@ -1181,13 +1192,13 @@
         const root = document.getElementById("app-main");
         const dark = state.theme === "dark";
         const pending = state.threads.filter((t) => t.offerState === "PENDING" && !isSoldItem({ title: t.listingTitle }));
-        const actOrd = state.orders.find((o) =>
-          (o.role === "buyer" && o.stage === "DELIVERED") ||
-          (o.role === "seller" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED"))
-        ) || state.orders.find((o) =>
-          (o.role === "buyer" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED")) ||
-          (o.role === "seller" && o.stage === "DELIVERED")
-        );
+        const actOrd = state.orders.find((o) => {
+          const p = resolveOrderPerspective(o);
+          return (p === "buyer" && o.stage === "DELIVERED") || (p === "seller" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED"));
+        }) || state.orders.find((o) => {
+          const p = resolveOrderPerspective(o);
+          return (p === "buyer" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED")) || (p === "seller" && o.stage === "DELIVERED");
+        });
 
         if (state.tab === "beranda") {
           const pq = parseSmartQuery(state.searchQuery);
@@ -1231,9 +1242,9 @@
                         <div class="text-[14px] font-medium truncate mt-0.5">${actOrd.itemTitle}</div>
                         <div class="mt-2 h-[2px] w-full rounded-full bg-current/10 overflow-hidden"><div class="relative h-full bg-current overflow-hidden" style="width:${stagePct(actOrd.stage)}%"><span class="absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-[#ff4b2f] to-transparent" style="animation:shimmerSweep 2.2s infinite"></span></div></div>
                       </div>
-                      ${actOrd.role === "buyer" && actOrd.stage === "DELIVERED"
+                      ${resolveOrderPerspective(actOrd) === "buyer" && actOrd.stage === "DELIVERED"
                         ? `<button type="button" data-confirm-ord="${actOrd.id}" class="btn-sheen px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 cursor-pointer active:scale-95 ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Terima</button>`
-                        : actOrd.role === "buyer"
+                        : resolveOrderPerspective(actOrd) === "buyer"
                         ? `<span class="max-w-[145px] text-right text-[10.5px] leading-snug ${muted()}">Pembeli melihat progres</span>`
                         : actOrd.stage === "SHIPPED"
                         ? `<button type="button" data-deliver-ord="${actOrd.id}" class="btn-sheen px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 cursor-pointer active:scale-95 ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Sampai Pembeli</button>`
@@ -1374,8 +1385,19 @@
                     <div><span class="font-mono text-[9.5px] uppercase tracking-[0.1em] ${muted()}">TAHAP 03 · ${state.orders.filter((o) => o.stage === "DELIVERED").length}</span><div class="font-medium leading-snug">Tiba di Pembeli</div></div>
                     <div><span class="font-mono text-[9.5px] uppercase tracking-[0.1em] ${muted()}">TAHAP 04 · ${state.orders.filter((o) => o.stage === "COMPLETED").length}</span><div class="font-medium leading-snug">Diterima · Dana Cair</div></div>
                   </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="inline-flex flex-wrap items-center gap-1.5">
+                      ${[
+                        { id: "all", label: `Semua (${state.orders.length})` },
+                        { id: "buyer", label: `Sebagai Pembeli (${state.orders.filter((o) => resolveOrderPerspective(o) === "buyer").length})` },
+                        { id: "seller", label: `Sebagai Penjual (${state.orders.filter((o) => resolveOrderPerspective(o) === "seller").length})` },
+                      ].map((f) => `<button type="button" data-ord-role="${f.id}" class="px-3.5 h-8 rounded-full text-[11.5px] font-medium border cursor-pointer ${state.orderRoleFilter === f.id ? (dark ? "bg-white text-[#111214] border-white" : "bg-[#111214] text-white border-[#111214]") : `${lineCls()} ${muted()}`}">${f.label}</button>`).join("")}
+                    </div>
+                    <span class="text-[11px] ${muted()}">Pembeli memantau perjalanan · Penjual memperbarui status kirim</span>
+                  </div>
                   <div class="divide-y divide-current/10">
-                    ${state.orders.map((o) => {
+                    ${state.orders.filter((o) => state.orderRoleFilter === "all" ? true : resolveOrderPerspective(o) === state.orderRoleFilter).map((o) => {
+                      const perspective = resolveOrderPerspective(o);
                       const steps = getOrderJourneySteps(o);
                       return `
                       <div data-focus-id="order-${o.id}" class="ed-reveal py-6 space-y-4 transition-all duration-500 rounded-2xl ${state.focusTargetId === "order-" + o.id ? "px-4 -mx-4 ring-1 ring-[#d9432b]/70 bg-[#d9432b]/[0.07]" : ""}">
@@ -1383,22 +1405,23 @@
                           <div class="flex items-center gap-4 min-w-0">
                             <img src="${o.itemImage}" class="w-16 h-16 rounded-2xl object-cover shrink-0" />
                             <div class="min-w-0">
-                              <div class="flex items-center gap-2 text-[11px] font-mono uppercase"><span class="${o.stage === "COMPLETED" ? "text-emerald-400" : o.fulfillmentMethod === "meetup" ? "text-[#2dd4bf]" : "text-[#d9432b]"}">${o.fulfillmentMethod === "meetup" && o.stage !== "COMPLETED" ? "Ketemuan" : stageLbl(o.stage)}</span><span class="${muted()}">· ${o.code} · ${o.courier}</span></div>
+                              <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase"><span class="px-2 py-0.5 rounded-full text-[9.5px] border ${perspective === "seller" ? "border-[#d9432b]/40 bg-[#d9432b]/12 text-[#ff7b66]" : "border-sky-400/35 bg-sky-400/10 text-sky-300"}">${perspective === "seller" ? "PENJUAL" : "PEMBELI"}</span><span class="${o.stage === "COMPLETED" ? "text-emerald-400" : o.fulfillmentMethod === "meetup" ? "text-[#2dd4bf]" : "text-[#d9432b]"}">${o.fulfillmentMethod === "meetup" && o.stage !== "COMPLETED" ? "Ketemuan" : stageLbl(o.stage)}</span><span class="${muted()}">· ${o.code} · ${o.courier}</span></div>
                               <h3 class="text-[16px] font-medium truncate mt-0.5">${o.itemTitle}</h3>
                               <div class="text-[12.5px] mt-0.5 ${muted()}">${o.counterparty} · ${rupiah(o.amount)}${o.fulfillmentMethod === "meetup" && (o.meetupLocation || o.awb) ? ` <span class="text-[#2dd4bf] ml-1">· ${escHtml(o.meetupLocation || o.awb)} · Pajak Rp 0</span>` : (o.fulfillmentMethod !== "meetup" ? ` <span class="text-amber-300/90 ml-1">· Ongkir ${rupiah(o.shippingFee)} · Pajak ${rupiah(o.taxFee ?? DELIVERY_TAX_FEE)}</span>` : "")}</div>
                             </div>
                           </div>
                           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                            ${o.stage === "PAID_IN_ESCROW" && o.role === "seller" && o.fulfillmentMethod !== "meetup" ? `<button type="button" data-ship-ord="${o.id}" class="px-5 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Penjual Kirim Paket</button>` : ""}
-                            ${o.stage === "SHIPPED" ? `<span class="font-mono text-[10.5px] px-2.5 py-1 rounded-full border ${lineCls()} ${muted()}">${escHtml(o.awb)}</span>${o.role === "seller" ? `<button type="button" data-deliver-ord="${o.id}" class="px-4 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Sampai di Pembeli</button>` : ""}` : ""}
-                            ${o.stage === "DELIVERED" && o.role === "buyer" ? `<button type="button" data-confirm-ord="${o.id}" class="px-5 h-9 rounded-full bg-[#d9432b] text-white text-[12px] font-medium cursor-pointer">${o.fulfillmentMethod === "meetup" ? "Selesai Ketemuan" : "Terima Barang"}</button>` : ""}
-                            ${o.stage === "DELIVERED" && o.role === "seller" ? `<span class="text-[12px] text-amber-300/90">Menunggu konfirmasi pembeli</span>` : ""}
+                            ${o.stage === "PAID_IN_ESCROW" && perspective === "seller" && o.fulfillmentMethod !== "meetup" ? `<button type="button" data-ship-ord="${o.id}" class="px-5 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Penjual Kirim Paket</button>` : ""}
+                            ${o.stage === "PAID_IN_ESCROW" && perspective === "buyer" && o.fulfillmentMethod !== "meetup" ? `<span class="font-mono text-[10.5px] px-3 py-1.5 rounded-full border ${lineCls()} ${muted()}">Menunggu Penjual Kirim</span>` : ""}
+                            ${o.stage === "SHIPPED" ? `<span class="font-mono text-[10.5px] px-2.5 py-1 rounded-full border ${lineCls()} ${muted()}">${escHtml(o.awb)}</span>${perspective === "seller" ? `<button type="button" data-deliver-ord="${o.id}" class="px-4 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Sampai di Pembeli</button>` : ""}` : ""}
+                            ${o.stage === "DELIVERED" && perspective === "buyer" ? `<button type="button" data-confirm-ord="${o.id}" class="px-5 h-9 rounded-full bg-[#d9432b] text-white text-[12px] font-medium cursor-pointer">${o.fulfillmentMethod === "meetup" ? "Selesai Ketemuan" : "Terima Barang"}</button>` : ""}
+                            ${o.stage === "DELIVERED" && perspective === "seller" ? `<span class="text-[12px] text-amber-300/90">Menunggu konfirmasi pembeli</span>` : ""}
                             ${o.stage === "COMPLETED" ? `<span class="text-[12px] text-emerald-400 font-medium">✓ Diterima Pembeli · Cair</span>` : ""}
                           </div>
                         </div>
                         <div class="rounded-xl border p-3.5 space-y-2.5 ${lineCls()} ${subBg()}">
                           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]"><span class="${muted()}">Proses Penjual → Pembeli: <strong class="font-medium text-current">${escHtml(o.updatedAt || "Escrow aktif")}</strong></span><span class="font-mono text-[10px] ${muted()}">${escHtml(o.autoCompleteHint || "")}</span></div>
-                          ${o.role === "buyer" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED") ? `<p class="text-[10.5px] ${muted()}">Status perjalanan diperbarui penjual; resi dan progres bisa kamu pantau di sini.</p>` : ""}
+                          ${perspective === "buyer" && (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED") ? `<p class="text-[10.5px] ${muted()}">Status perjalanan diperbarui penjual; resi dan progres bisa kamu pantau di sini.</p>` : ""}
                           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             ${steps.map((s, idx) => `<div class="space-y-1.5"><div class="h-1 w-full rounded-full ${s.status === "done" ? "bg-emerald-400" : s.status === "current" ? "bg-[#d9432b]" : "bg-current/15"}"></div><div class="flex items-center gap-1.5 text-[11.5px] font-medium"><span class="${s.status === "done" ? "text-emerald-400" : s.status === "current" ? "text-[#d9432b]" : muted()}">${s.status === "done" ? "✓" : `${idx + 1}.`}</span><span class="${s.status === "pending" ? muted() : ""}">${s.label}</span></div><div class="text-[10.5px] truncate ${muted()}">${escHtml(s.hint)}</div></div>`).join("")}
                           </div>
@@ -2282,7 +2305,7 @@
           const price = Math.max(25000, Number(pInp.value) || 0);
           const netPrice = fxInp.checked ? price : Math.min(price, Math.max(25000, Number(nInp.value) || Math.round(price * 0.9)));
           const id = "sl-" + Date.now();
-          state.listings.unshift({ id, title, category, condition, price, netPrice, status: "ACTIVE", views: 1, offersCount: 0, negotiable: !fxInp.checked, city: user.city, image: photoData, updatedAt: "Baru saja" });
+          state.listings.unshift({ id, title, category, condition, price, netPrice, status: "ACTIVE", views: 1, offersCount: 0, negotiable: !fxInp.checked, city: user.city, sellerUsername: user.username, image: photoData, updatedAt: "Baru saja" });
           state.balance -= POSTING_FEE;
           state.ledger.unshift({ id: "l-post-" + Date.now(), date: "Hari ini", title: `Potongan Posting Iklan — ${title}`, type: "LISTING_FEE", amount: -POSTING_FEE, status: "SETTLED" });
           closeSheet(); state.tab = "toko"; state.focusTargetId = "listing-" + id; notify(`Iklan aktif di Katalog & Toko • Potongan posting ${rupiah(POSTING_FEE)}`); render();
@@ -2527,6 +2550,7 @@
           notify(`${favs.length} item favorit masuk keranjang`);
         });
         document.querySelectorAll("[data-txsub]").forEach((b) => b.addEventListener("click", () => { state.txSub = b.getAttribute("data-txsub"); render(); }));
+        document.querySelectorAll("[data-ord-role]").forEach((b) => b.addEventListener("click", () => { state.orderRoleFilter = b.getAttribute("data-ord-role") || "all"; render(); }));
         document.querySelectorAll("[data-open-chat]").forEach((b) => b.addEventListener("click", () => openChatSheet(b.getAttribute("data-open-chat"))));
         document.querySelectorAll("[data-deal]").forEach((b) => b.addEventListener("click", (e) => {
           const th = state.threads.find((x) => x.id === b.getAttribute("data-deal"));
@@ -2537,24 +2561,22 @@
         }));
         document.querySelectorAll("[data-confirm-ord]").forEach((b) => b.addEventListener("click", (e) => {
           const o = state.orders.find((x) => x.id === b.getAttribute("data-confirm-ord"));
-          if (!o || o.role !== "buyer" || o.stage !== "DELIVERED") return;
+          if (!o || resolveOrderPerspective(o) !== "buyer" || o.stage !== "DELIVERED") return;
           const fee = o.fee || TRANSACTION_FEE;
           const net = o.amount - fee;
-          triggerBurst(e.clientX, e.clientY, "celebrate", "+" + rupiah(net));
+          triggerBurst(e.clientX, e.clientY, "celebrate", "✓ Barang Diterima");
           o.stage = "COMPLETED"; o.escrowStatus = "RELEASED";
           o.updatedAt = "Barang diterima pembeli • Escrow cair ke penjual";
-          o.autoCompleteHint = "Dana berhasil diteruskan ke saldo penjual";
-          state.balance += net;
+          o.autoCompleteHint = `Dana bersih ${rupiah(net)} diteruskan ke saldo penjual (${o.counterparty})`;
           state.ledger.unshift(
-            { id: "l-fee-" + Date.now(), date: "Hari ini", title: `Potongan Transaksi (${rupiah(fee)}) — ${o.code}`, amount: -fee },
-            { id: "l-" + Date.now(), date: "Hari ini", title: `Pelepasan Escrow — ${o.itemTitle}`, amount: o.amount }
+            { id: "l-" + Date.now(), date: "Hari ini", title: `Escrow Diteruskan ke Penjual (${o.counterparty}) — ${o.itemTitle}`, amount: 0 }
           );
           markSoldAndPurge([{ title: o.itemTitle }]);
-          notify(`Selesai • +${rupiah(net)} · Postingan terjual otomatis dihapus`); render();
+          notify(`Pesanan selesai • Dana ${rupiah(net)} diteruskan ke penjual (${o.counterparty})`); render();
         }));
         document.querySelectorAll("[data-ship-ord]").forEach((b) => b.addEventListener("click", () => {
           const o = state.orders.find((x) => x.id === b.getAttribute("data-ship-ord"));
-          if (!o || o.role !== "seller" || o.stage !== "PAID_IN_ESCROW" || o.fulfillmentMethod === "meetup") return;
+          if (!o || resolveOrderPerspective(o) !== "seller" || o.stage !== "PAID_IN_ESCROW" || o.fulfillmentMethod === "meetup") return;
           o.stage = "SHIPPED";
           o.awb = `${getCourierPrefix(o.courier)}-` + Math.floor(1000000 + Math.random() * 8999999);
           o.updatedAt = `Penjual mengirim via ${o.courier} • Resi ${o.awb}`;
@@ -2563,7 +2585,7 @@
         }));
         document.querySelectorAll("[data-deliver-ord]").forEach((b) => b.addEventListener("click", () => {
           const o = state.orders.find((x) => x.id === b.getAttribute("data-deliver-ord"));
-          if (!o || o.role !== "seller" || o.stage !== "SHIPPED") return;
+          if (!o || resolveOrderPerspective(o) !== "seller" || o.stage !== "SHIPPED") return;
           o.stage = "DELIVERED";
           o.updatedAt = `Paket ${o.awb || o.code} tiba di alamat pembeli`;
           o.autoCompleteHint = "Barang tiba di pembeli — klik Terima Barang untuk cairkan dana ke penjual";

@@ -237,11 +237,11 @@
   <!-- ======================== 5-COLUMN ARCHITECTURAL SHUTTER TRANSITION ======================== -->
   <div id="page-shutter" data-phase="idle" aria-hidden="true" class="hidden fixed inset-0 z-[130] overflow-hidden select-none pointer-events-auto">
     <div class="grid grid-cols-5 w-full h-full">
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
-      <div class="shutter-col relative h-full w-full bg-[#07090b]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#14b8a6]/75 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(20,184,166,0.06) 0%,rgba(8,9,11,0) 45%,rgba(15,118,110,0.08) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:0ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(8,9,11,0) 45%,rgba(217,67,43,0.10) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:42ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(8,9,11,0) 45%,rgba(217,67,43,0.10) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:84ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(8,9,11,0) 45%,rgba(217,67,43,0.10) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b] border-r border-white/[0.03]" style="transition-delay:126ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(8,9,11,0) 45%,rgba(217,67,43,0.10) 100%)"></div></div>
+      <div class="shutter-col relative h-full w-full bg-[#07090b]" style="transition-delay:168ms"><div class="shutter-edge absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff4b2f]/80 to-transparent"></div><div class="absolute inset-0 opacity-40" style="background:linear-gradient(180deg,rgba(217,67,43,0.08) 0%,rgba(8,9,11,0) 45%,rgba(217,67,43,0.10) 100%)"></div></div>
     </div>
     <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
       <div class="overflow-hidden py-2">
@@ -1087,6 +1087,7 @@
             condition: l.condition || "Sangat Baik",
             city: l.city || u?.city || "Jakarta Selatan",
             seller: u?.name || "Toko Kamu",
+            sellerUsername: l.sellerUsername || u?.username,
             summary: l.negotiable === false
               ? "Iklan aktif terbaru (Harga Pas) • siap langsung checkout aman via escrow."
               : "Iklan aktif terbaru • siap dinego lewat chat atau langsung checkout dengan escrow aman.",
@@ -1144,6 +1145,7 @@
           offersCount: 0,
           negotiable,
           city: u?.city || "Jakarta Selatan",
+          sellerUsername: u?.username,
           image,
           updatedAt: "Baru tayang",
         };
@@ -1168,6 +1170,7 @@
         const ledger = readJsonStore(LEDGER_KEY, DEFAULT_LEDGER);
         const payLabel = payment === "saldo" ? "Saldo Dompet" : (payment === "va" ? "Transfer VA" : "QRIS");
         const orderCodes = [];
+        const authU = readAuthUser();
         items.forEach((x, idx) => {
           const code = "SCD-" + Math.floor(8900 + Math.random() * 999);
           orderCodes.push(code);
@@ -1176,6 +1179,9 @@
             id: "o-" + Date.now() + "-" + idx,
             code,
             role: "buyer",
+            buyerUsername: authU?.username,
+            buyerName: authU?.name,
+            sellerUsername: x.sellerUsername,
             itemTitle: x.title,
             itemImage: x.image,
             counterparty: x.seller || "Penjual SECOND",
@@ -1351,6 +1357,7 @@
                   <p class="text-[13px] text-white/65"><strong>${cartReceipt.count} barang</strong> total <strong class="text-white">${rupiah(cartReceipt.total)}</strong> (${cartReceipt.payLabel}) · ${cartReceipt.method === "meetup" ? `Ketemuan di ${escH(cartReceipt.detail)} · Pajak pengiriman Rp 0` : `Delivery via ${cartReceipt.detail} (termasuk pajak pengiriman ${rupiah(DELIVERY_TAX_FEE)} / transaksi)`}.</p>
                   ${cartReceipt.orderCodes?.length ? `<div class="pt-1 font-mono text-[11px] text-emerald-300">Kode Pesanan: ${cartReceipt.orderCodes.join(", ")}</div>` : ""}
                   <div class="pt-2">${renderJourneyMini(buildJourneySteps({ stage: cartReceipt.method === "meetup" ? "DELIVERED" : "PAID_IN_ESCROW", fulfillmentMethod: cartReceipt.method, courier: cartReceipt.detail, meetupLocation: cartReceipt.detail }))}</div>
+                  ${cartReceipt.method !== "meetup" ? `<p class="text-[11px] text-white/50">Pembeli memantau perjalanan paket secara read-only; status pengiriman diperbarui langsung oleh penjual.</p>` : ""}
                 </div>
                 <div class="flex flex-col gap-2 pt-2">
                   <button type="button" id="cd-go-dash" class="w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13px] font-medium cursor-pointer">Lacak Pengiriman di Dashboard →</button>

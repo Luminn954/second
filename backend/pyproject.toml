@@ -1,0 +1,10 @@
+[project]
+name = "second-marketplace-backend"
+version = "1.0.0"
+description = "Shared Python FastAPI + MySQL REST JSON Backend for SECOND (Barang Bekas) Web User & App Pengelola"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

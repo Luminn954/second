@@ -16,9 +16,9 @@ interface AdaptiveHeaderProps {
 
 const NAV_ITEMS = [
   { label: "Katalog", target: "#katalog", tag: "01" },
-  { label: "Ekosistem", target: "#ekosistem", tag: "02" },
-  { label: "Kurasi 3D", target: "#kurasi-motion", tag: "03" },
-  { label: "Cerita User", target: "#cerita", tag: "04" },
+  { label: "Cara Kerja", target: "#ekosistem", tag: "02" },
+  { label: "Kurasi Pilihan", target: "#kurasi-motion", tag: "03" },
+  { label: "Alur Transaksi", target: "#cerita", tag: "04" },
   { label: "Kontak", target: "#footer", tag: "05" },
 ];
 
@@ -93,7 +93,7 @@ export default function AdaptiveHeader({
             <button
               type="button"
               onClick={onOpenAccount}
-              title="Buka dashboard akun"
+              title="Buka dasbor akun"
               className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full font-mono text-[10px] tracking-[0.08em] uppercase border transition-all duration-300 cursor-pointer ${
                 isDark
                   ? "border-white/25 bg-white/8 text-white hover:border-white/60"
@@ -237,7 +237,7 @@ export default function AdaptiveHeader({
               className="group text-left flex items-baseline justify-between py-1.5 border-b border-black/6 hover:border-[#14b8a6] transition-colors cursor-pointer"
             >
               <span className="text-[28px] sm:text-[32px] font-normal tracking-[-0.03em] text-[#111214] group-hover:text-[#0f766e] group-hover:translate-x-2 transition-all duration-300">
-                Dashboard
+                Dasbor Akun
               </span>
               <span className="font-mono text-[10px] text-[#0f766e]">06</span>
             </button>
@@ -261,8 +261,8 @@ export default function AdaptiveHeader({
 
         {/* Bottom metadata */}
         <div className="pt-4 border-t border-black/10 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between font-mono text-[10px] tracking-[0.08em] uppercase text-[#111214]/55">
-          <span>WEB USER • C2C ESCROW</span>
-          <span className="text-[#d9432b]">SYNC APP PENGELOLA</span>
+          <span>WEB PENGGUNA • REKENING BERSAMA</span>
+          <span className="text-[#d9432b]">TERHUBUNG APP PENGELOLA</span>
         </div>
       </aside>
     </>

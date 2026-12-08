@@ -54,6 +54,11 @@ import {
   setDashboardTarget,
   toggleSavedIdInStore,
 } from "@/lib/appStore";
+import {
+  connectBackendRealtimeSync,
+  hydrateAllFromBackend,
+  syncAddToCartToBackend,
+} from "@/lib/backendSync";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -115,6 +120,8 @@ export default function HomePage() {
   useEffect(() => {
     syncAllFromStore();
     cartHydratedRef.current = true;
+    void hydrateAllFromBackend();
+    const stopWs = connectBackendRealtimeSync();
     const watchedKeys = new Set([
       SOLD_STORAGE_KEY,
       CART_STORAGE_KEY,
@@ -129,13 +136,18 @@ export default function HomePage() {
       }
       syncAllFromStore();
     };
+    const onFocusSync = () => {
+      syncAllFromStore();
+      void hydrateAllFromBackend();
+    };
     window.addEventListener("storage", onStorageOrSync);
     window.addEventListener(STORE_SYNC_EVENT, onStorageOrSync);
-    window.addEventListener("focus", syncAllFromStore);
+    window.addEventListener("focus", onFocusSync);
     return () => {
+      stopWs();
       window.removeEventListener("storage", onStorageOrSync);
       window.removeEventListener(STORE_SYNC_EVENT, onStorageOrSync);
-      window.removeEventListener("focus", syncAllFromStore);
+      window.removeEventListener("focus", onFocusSync);
     };
   }, [syncAllFromStore]);
 
@@ -191,6 +203,7 @@ export default function HomePage() {
         return;
       }
       setCart((prev) => [...prev, toCartEntry(item)]);
+      void syncAddToCartToBackend(item.id);
       showCartToast(`"${item.title}" masuk keranjang`);
     },
     [cart, hasActiveAccount, router, showCartToast]

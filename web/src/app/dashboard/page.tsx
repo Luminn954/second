@@ -56,6 +56,7 @@ import {
   getCourierAwbPrefix,
   getOrderJourneySteps,
   readStoredCart,
+  resolveOrderPerspective,
   toCartEntry,
   writeStoredCart,
 } from "@/lib/cartStorage";
@@ -87,6 +88,15 @@ import {
   writeSavedIds,
   writeThreads,
 } from "@/lib/appStore";
+import { secondApi } from "@/lib/apiClient";
+import {
+  connectBackendRealtimeSync,
+  hydrateAllFromBackend,
+  syncChatMessageToBackend,
+  syncCheckoutToBackend,
+  syncOrderActionToBackend,
+  syncPayoutToBackend,
+} from "@/lib/backendSync";
 import {
   DEFAULT_SOLD_ENTRIES,
   EMPTY_SOLD_REGISTRY,
@@ -167,6 +177,7 @@ export default function DashboardPage() {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>("beranda");
   const [transaksiSub, setTransaksiSub] = useState<TransaksiSub>("pesanan");
+  const [orderRoleFilter, setOrderRoleFilter] = useState<"all" | "buyer" | "seller">("all");
   const [pillStyle, setPillStyle] = useState({ left: 4, width: 84, ready: false });
   const [catPillStyle, setCatPillStyle] = useState({ left: 4, width: 72, ready: false });
   const [navGlintX, setNavGlintX] = useState<number | null>(null);
@@ -304,6 +315,8 @@ export default function DashboardPage() {
 
     setUser(sessionUser);
     setAuthChecked(true);
+    void hydrateAllFromBackend();
+    const stopWs = connectBackendRealtimeSync();
 
     try {
       const hourStr = new Intl.DateTimeFormat("id-ID", {
@@ -326,7 +339,10 @@ export default function DashboardPage() {
       }
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    return () => {
+      stopWs();
+      window.removeEventListener("storage", onStorage);
+    };
   }, [router]);
 
   // Shutter unveil on portal entry
@@ -477,6 +493,7 @@ export default function DashboardPage() {
   );
 
   const handleLogout = () => {
+    void secondApi.logout();
     try {
       window.localStorage.removeItem("bekas_user_session");
     } catch {
@@ -548,20 +565,24 @@ export default function DashboardPage() {
 
   const actionableOrder = useMemo(
     () =>
-      orders.find(
-        (o) =>
-          (o.role === "buyer" && o.stage === "DELIVERED") ||
-          (o.role === "seller" &&
+      orders.find((o) => {
+        const p = resolveOrderPerspective(o, user.username);
+        return (
+          (p === "buyer" && o.stage === "DELIVERED") ||
+          (p === "seller" &&
             (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED"))
-      ) ||
-      orders.find(
-        (o) =>
-          (o.role === "buyer" &&
+        );
+      }) ||
+      orders.find((o) => {
+        const p = resolveOrderPerspective(o, user.username);
+        return (
+          (p === "buyer" &&
             (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED")) ||
-          (o.role === "seller" && o.stage === "DELIVERED")
-      ) ||
+          (p === "seller" && o.stage === "DELIVERED")
+        );
+      }) ||
       null,
-    [orders]
+    [orders, user.username]
   );
 
   const activeThread = useMemo(
@@ -940,6 +961,9 @@ export default function DashboardPage() {
       id: `ord-${nowTs}-${idx}`,
       code: `SCD-${Math.floor(8900 + Math.random() * 999)}`,
       role: "buyer",
+      buyerUsername: user.username,
+      buyerName: user.name,
+      sellerUsername: item.sellerUsername,
       itemTitle: item.title,
       itemImage: item.image,
       counterparty: item.seller,
@@ -998,6 +1022,13 @@ export default function DashboardPage() {
       id: x.id,
       title: x.title,
     }));
+    void syncCheckoutToBackend({
+      listingIds: selectedCartItems.map((x) => x.id),
+      fulfillment: dealMethod,
+      courier: dealCourier,
+      meetupPlace: isMeetup ? place : undefined,
+      paymentMethod: cartPayment,
+    });
     markItemsSoldAndPurge(checkedOutEntries);
     setCartOpen(false);
     setActiveTab("transaksi");
@@ -1034,6 +1065,8 @@ export default function DashboardPage() {
       id: `ord-deal-${Date.now()}`,
       code,
       role: "buyer",
+      buyerUsername: user.username,
+      buyerName: user.name,
       itemTitle: thread.listingTitle,
       itemImage: thread.listingImage,
       counterparty: thread.buyerName,
@@ -1107,7 +1140,9 @@ export default function DashboardPage() {
 
   const handleConfirmOrder = (orderId: string, e?: React.MouseEvent) => {
     const target = orders.find((o) => o.id === orderId);
-    if (!target || target.role !== "buyer" || target.stage !== "DELIVERED") return;
+    if (!target) return;
+    const perspective = resolveOrderPerspective(target, user.username);
+    if (perspective !== "buyer" || target.stage !== "DELIVERED") return;
     const fee = target.platformFee || TRANSACTION_FEE;
     const net = target.amount - fee;
     if (e) {
@@ -1115,7 +1150,7 @@ export default function DashboardPage() {
         e.clientX,
         e.clientY,
         "celebrate",
-        `+${formatRupiah(net)}`
+        "✓ Barang Diterima"
       );
     }
     const ts = Date.now();
@@ -1126,49 +1161,38 @@ export default function DashboardPage() {
             stage: "COMPLETED" as const,
             escrowStatus: "RELEASED" as const,
             updatedAt: "Barang diterima pembeli • Escrow cair ke penjual",
-            autoCompleteHint: "Dana berhasil diteruskan ke saldo penjual",
+            autoCompleteHint: `Dana bersih ${formatRupiah(net)} diteruskan ke saldo penjual (${target.counterparty})`,
           }
         : o
     );
-    const nextBalance = balance + net;
     const nextLedger: LedgerEntry[] = [
-      {
-        id: `lg-fee-${ts}`,
-        date: "Hari ini",
-        title: `Potongan Transaksi (${formatRupiah(fee)}) — ${target.code}`,
-        orderCode: target.code,
-        type: "PLATFORM_FEE",
-        amount: -fee,
-        status: "SETTLED",
-      },
       {
         id: `lg-${ts}`,
         date: "Hari ini",
-        title: `Pelepasan Escrow — ${target.itemTitle}`,
+        title: `Escrow Diteruskan ke Penjual (${target.counterparty}) — ${target.itemTitle}`,
         orderCode: target.code,
         type: "ESCROW_RELEASE",
-        amount: target.amount,
+        amount: 0,
         status: "SETTLED",
       },
       ...ledger,
     ];
     writeOrders(nextOrders);
-    writeBalance(nextBalance);
     writeLedger(nextLedger);
 
     setOrders(nextOrders);
-    setBalance(nextBalance);
-    setBalanceFlashKey((k) => k + 1);
     setLedger(nextLedger);
     markItemsSoldAndPurge([{ title: target.itemTitle }]);
-    notify(`Selesai • +${formatRupiah(net)} · Postingan terjual otomatis dihapus`);
+    void syncOrderActionToBackend(orderId, "confirm");
+    notify(`Pesanan selesai • Dana ${formatRupiah(net)} diteruskan ke penjual (${target.counterparty})`);
   };
 
   const handleShipOrder = (orderId: string) => {
     const target = orders.find((o) => o.id === orderId);
+    if (!target) return;
+    const perspective = resolveOrderPerspective(target, user.username);
     if (
-      !target ||
-      target.role !== "seller" ||
+      perspective !== "seller" ||
       target.stage !== "PAID_IN_ESCROW" ||
       target.fulfillmentMethod === "meetup"
     ) return;
@@ -1187,12 +1211,15 @@ export default function DashboardPage() {
     );
     writeOrders(nextOrders);
     setOrders(nextOrders);
+    void syncOrderActionToBackend(orderId, "ship");
     notify(`Penjual serahkan ke ${target.courier} • Resi ${awb} dalam perjalanan ke pembeli`);
   };
 
   const handleDeliverOrder = (orderId: string) => {
     const target = orders.find((o) => o.id === orderId);
-    if (!target || target.role !== "seller" || target.stage !== "SHIPPED") return;
+    if (!target) return;
+    const perspective = resolveOrderPerspective(target, user.username);
+    if (perspective !== "seller" || target.stage !== "SHIPPED") return;
     const nextOrders = orders.map((o) =>
       o.id === orderId
         ? {
@@ -1206,6 +1233,7 @@ export default function DashboardPage() {
     );
     writeOrders(nextOrders);
     setOrders(nextOrders);
+    void syncOrderActionToBackend(orderId, "deliver");
     notify(`"${target.itemTitle}" tiba di alamat pembeli • Siap konfirmasi Terima Barang`);
   };
 
@@ -1356,6 +1384,7 @@ export default function DashboardPage() {
       )
     );
     setChatInput("");
+    void syncChatMessageToBackend(activeThread.id, text);
   };
 
   const handleSellPhotoFile = async (file: File | undefined | null) => {
@@ -1432,6 +1461,7 @@ export default function DashboardPage() {
       ...prev,
     ]);
     setWithdrawOpen(false);
+    void syncPayoutToBackend(amt);
     notify(`${formatRupiah(amt)} dikirim ke BCA`);
   };
 
@@ -1983,60 +2013,75 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     </div>
-                    {actionableOrder.role === "buyer" && actionableOrder.stage === "DELIVERED" ? (
-                      <MagneticButton
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleConfirmOrder(actionableOrder.id, e);
-                        }}
-                        className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
-                          isDark
-                            ? "bg-white text-[#111214] hover:bg-[#e6e4e2]"
-                            : "bg-[#111214] text-white"
-                        }`}
-                      >
-                        Terima
-                      </MagneticButton>
-                    ) : actionableOrder.role === "buyer" ? (
-                      <span className={`max-w-[145px] text-right text-[10.5px] leading-snug ${muted}`}>
-                        Pembeli melihat progres
-                      </span>
-                    ) : actionableOrder.stage === "SHIPPED" ? (
-                      <MagneticButton
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeliverOrder(actionableOrder.id);
-                        }}
-                        className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
-                          isDark
-                            ? "bg-white text-[#111214] hover:bg-[#e6e4e2]"
-                            : "bg-[#111214] text-white"
-                        }`}
-                      >
-                        Sampai Pembeli
-                      </MagneticButton>
-                    ) : actionableOrder.stage === "PAID_IN_ESCROW" ? (
-                      <MagneticButton
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleShipOrder(actionableOrder.id);
-                        }}
-                        className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
-                          isDark
-                            ? "bg-white text-[#111214]"
-                            : "bg-[#111214] text-white"
-                        }`}
-                      >
-                        Penjual Kirim
-                      </MagneticButton>
-                    ) : (
-                      <span className={`max-w-[145px] text-right text-[10.5px] leading-snug ${muted}`}>
-                        Menunggu konfirmasi pembeli
-                      </span>
-                    )}
+                    {(() => {
+                      const actPerspective = resolveOrderPerspective(actionableOrder, user.username);
+                      if (actPerspective === "buyer" && actionableOrder.stage === "DELIVERED") {
+                        return (
+                          <MagneticButton
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleConfirmOrder(actionableOrder.id, e);
+                            }}
+                            className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
+                              isDark
+                                ? "bg-white text-[#111214] hover:bg-[#e6e4e2]"
+                                : "bg-[#111214] text-white"
+                            }`}
+                          >
+                            Terima
+                          </MagneticButton>
+                        );
+                      }
+                      if (actPerspective === "buyer") {
+                        return (
+                          <span className={`max-w-[145px] text-right text-[10.5px] leading-snug ${muted}`}>
+                            Pembeli melihat progres
+                          </span>
+                        );
+                      }
+                      if (actionableOrder.stage === "SHIPPED") {
+                        return (
+                          <MagneticButton
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeliverOrder(actionableOrder.id);
+                            }}
+                            className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
+                              isDark
+                                ? "bg-white text-[#111214] hover:bg-[#e6e4e2]"
+                                : "bg-[#111214] text-white"
+                            }`}
+                          >
+                            Sampai Pembeli
+                          </MagneticButton>
+                        );
+                      }
+                      if (actionableOrder.stage === "PAID_IN_ESCROW") {
+                        return (
+                          <MagneticButton
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleShipOrder(actionableOrder.id);
+                            }}
+                            className={`px-4 h-9 rounded-full text-[11.5px] font-medium shrink-0 active:scale-95 cursor-pointer ${
+                              isDark
+                                ? "bg-white text-[#111214]"
+                                : "bg-[#111214] text-white"
+                            }`}
+                          >
+                            Penjual Kirim
+                          </MagneticButton>
+                        );
+                      }
+                      return (
+                        <span className={`max-w-[145px] text-right text-[10.5px] leading-snug ${muted}`}>
+                          Menunggu konfirmasi pembeli
+                        </span>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -2473,8 +2518,50 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "all", label: `Semua (${orders.length})` },
+                        {
+                          id: "buyer",
+                          label: `Sebagai Pembeli (${orders.filter((o) => resolveOrderPerspective(o, user.username) === "buyer").length})`,
+                        },
+                        {
+                          id: "seller",
+                          label: `Sebagai Penjual (${orders.filter((o) => resolveOrderPerspective(o, user.username) === "seller").length})`,
+                        },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setOrderRoleFilter(f.id)}
+                        className={`px-3.5 h-8 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer ${
+                          orderRoleFilter === f.id
+                            ? isDark
+                              ? "bg-white text-[#111214] border-white"
+                              : "bg-[#111214] text-white border-[#111214]"
+                            : `${hairline} ${muted} hover:text-current`
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className={`text-[11px] ${muted}`}>
+                    Pembeli memantau perjalanan · Penjual memperbarui status kirim
+                  </span>
+                </div>
                 <div className="divide-y divide-current/10">
-                  {orders.map((ord) => {
+                  {orders
+                    .filter((ord) =>
+                      orderRoleFilter === "all"
+                        ? true
+                        : resolveOrderPerspective(ord, user.username) === orderRoleFilter
+                    )
+                    .map((ord) => {
+                    const perspective = resolveOrderPerspective(ord, user.username);
                     const journeySteps = getOrderJourneySteps({
                       stage: ord.stage,
                       fulfillmentMethod: ord.fulfillmentMethod,
@@ -2505,6 +2592,15 @@ export default function DashboardPage() {
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9.5px] border ${
+                                perspective === "seller"
+                                  ? "border-[#d9432b]/40 bg-[#d9432b]/12 text-[#ff7b66]"
+                                  : "border-sky-400/35 bg-sky-400/10 text-sky-300"
+                              }`}
+                            >
+                              {perspective === "seller" ? "PENJUAL" : "PEMBELI"}
+                            </span>
                             <span className={ord.stage === "COMPLETED" ? "text-emerald-400" : ord.fulfillmentMethod === "meetup" ? "text-[#2dd4bf]" : "text-[#d9432b]"}>
                               {ord.fulfillmentMethod === "meetup" && ord.stage !== "COMPLETED"
                                 ? "Ketemuan"
@@ -2536,7 +2632,7 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        {ord.stage === "PAID_IN_ESCROW" && ord.role === "seller" && ord.fulfillmentMethod !== "meetup" && (
+                        {ord.stage === "PAID_IN_ESCROW" && perspective === "seller" && ord.fulfillmentMethod !== "meetup" && (
                           <button
                             type="button"
                             onClick={() => handleShipOrder(ord.id)}
@@ -2548,12 +2644,17 @@ export default function DashboardPage() {
                             <span>Penjual Kirim Paket</span>
                           </button>
                         )}
+                        {ord.stage === "PAID_IN_ESCROW" && perspective === "buyer" && ord.fulfillmentMethod !== "meetup" && (
+                          <span className={`font-mono text-[10.5px] px-3 py-1.5 rounded-full border ${hairline} ${muted}`}>
+                            Menunggu Penjual Kirim
+                          </span>
+                        )}
                         {ord.stage === "SHIPPED" && (
                           <>
                             <span className={`font-mono text-[10.5px] px-2.5 py-1 rounded-full border ${hairline} ${muted}`}>
                               {ord.awb}
                             </span>
-                            {ord.role === "seller" ? (
+                            {perspective === "seller" ? (
                               <button
                                 type="button"
                                 onClick={() => handleDeliverOrder(ord.id)}
@@ -2567,7 +2668,7 @@ export default function DashboardPage() {
                             ) : null}
                           </>
                         )}
-                        {ord.stage === "DELIVERED" && ord.role === "buyer" && (
+                        {ord.stage === "DELIVERED" && perspective === "buyer" && (
                           <button
                             type="button"
                             onClick={(e) => handleConfirmOrder(ord.id, e)}
@@ -2581,7 +2682,7 @@ export default function DashboardPage() {
                             </span>
                           </button>
                         )}
-                        {ord.stage === "DELIVERED" && ord.role === "seller" && (
+                        {ord.stage === "DELIVERED" && perspective === "seller" && (
                           <span className="text-[12px] text-amber-300/90">
                             Menunggu konfirmasi pembeli
                           </span>
@@ -2606,7 +2707,7 @@ export default function DashboardPage() {
                           {ord.autoCompleteHint}
                         </span>
                       </div>
-                      {ord.role === "buyer" &&
+                      {perspective === "buyer" &&
                         (ord.stage === "PAID_IN_ESCROW" || ord.stage === "SHIPPED") && (
                           <p className={`text-[10.5px] ${muted}`}>
                             Status perjalanan diperbarui penjual; resi dan progres bisa kamu pantau di sini.

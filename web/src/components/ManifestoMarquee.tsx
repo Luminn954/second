@@ -65,7 +65,7 @@ export default function ManifestoMarquee({
   }, []);
 
   const manifestoWords =
-    "Second adalah marketplace C2C terkurasi untuk memberi kehidupan kedua pada barang berkualitas — dari kamera analog hingga furnitur — dengan chat nego langsung, rekening bersama, dan pengawasan petugas real-time.".split(
+    "SECOND adalah platform jual beli barang bekas terkurasi untuk memberi kesempatan kedua pada barang berkualitas — dari elektronik hingga furnitur — lengkap dengan chat nego langsung, rekening bersama, pilihan kurir atau ketemuan, serta pengawasan petugas secara langsung.".split(
       " "
     );
 
@@ -83,7 +83,7 @@ export default function ManifestoMarquee({
               TENTANG PLATFORM
             </span>
             <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-white/50">
-              WEB USER ↔ APP PENGELOLA
+              WEB PENGGUNA ↔ APP PENGELOLA
             </span>
           </div>
 
@@ -107,11 +107,11 @@ export default function ManifestoMarquee({
               onClick={() => onNavigate("#ekosistem")}
               className="mono-link text-white/90 hover:text-white cursor-pointer"
             >
-              <span>LIHAT CARA KERJA ESCROW</span>
+              <span>LIHAT CARA KERJA PLATFORM</span>
               <span className="mono-arrow">→</span>
             </button>
             <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">
-              KURASI KETAT. TRANSAKSI TERJAGA.
+              KURASI KETAT. TRANSAKSI AMAN.
             </span>
           </div>
         </div>
@@ -134,8 +134,8 @@ export default function ManifestoMarquee({
         {/* Kinetic Familjen Grotesk Marquee Band on Alabaster */}
         <div className="bg-[#e6e4e2] text-[#111214] pt-12 pb-16 border-b border-black/10 overflow-hidden">
           <div className="px-5 sm:px-8 lg:px-10 mb-5 flex items-center justify-between font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
-            <span>VISI TERUKUR. EKSEKUSI AMAN.</span>
-            <span>MULTI-KATEGORI • ESCROW AKTIF</span>
+            <span>NILAI BERKELANJUTAN. TRANSAKSI AMAN.</span>
+            <span>7 KATEGORI • REKENING BERSAMA</span>
           </div>
 
           <div className="animate-marquee select-none">
@@ -149,7 +149,7 @@ export default function ManifestoMarquee({
                 <span className="mx-6 text-[#d9432b]">+</span>
                 <span>NEGO</span>
                 <span className="mx-6 text-[#d9432b]">+</span>
-                <span>ESCROW</span>
+                <span>REKBER</span>
                 <span className="mx-6 text-[#d9432b]">+</span>
                 <span>TERJAGA</span>
               </div>

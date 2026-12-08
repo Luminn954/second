@@ -24,3 +24,13 @@ pnpm-debug.log*
 .turbo/
 .DS_Store
 Thumbs.db
+
+# Python backend
+backend/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+backend/uploads/
+
+# Local database dumps can contain seeded or user data
+backend/sql/*dump*.sql

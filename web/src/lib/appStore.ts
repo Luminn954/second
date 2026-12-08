@@ -46,6 +46,7 @@ export const ORDERS_STORAGE_KEY = "second_orders";
 export const LEDGER_STORAGE_KEY = "second_ledger";
 export const BALANCE_STORAGE_KEY = "second_balance";
 export const SAVED_STORAGE_KEY = "second_saved_ids";
+export const REMOTE_CATALOG_KEY = "second_remote_catalog";
 export const DASHBOARD_TARGET_KEY = "second_dashboard_target";
 export const INITIAL_BALANCE = 7215000;
 
@@ -185,6 +186,14 @@ export function writeSavedIds(ids: string[]): void {
   writeJsonValue(SAVED_STORAGE_KEY, Array.from(new Set(ids)));
 }
 
+export function readRemoteCatalog(): MarketplaceListing[] {
+  return readJsonArray<MarketplaceListing>(REMOTE_CATALOG_KEY, []);
+}
+
+export function writeRemoteCatalog(items: MarketplaceListing[]): void {
+  writeJsonValue(REMOTE_CATALOG_KEY, items);
+}
+
 export function readEffectiveSoldRegistry(): SoldRegistry {
   const base = mergeSoldItems(EMPTY_SOLD_REGISTRY, DEFAULT_SOLD_ENTRIES);
   if (typeof window === "undefined") return base;
@@ -245,9 +254,11 @@ export function buildCombinedCatalog(
   soldRegistry: SoldRegistry = EMPTY_SOLD_REGISTRY,
   sellerName?: string
 ): MarketplaceListing[] {
+  const remoteCatalog = readRemoteCatalog();
+  const effectiveBase = remoteCatalog.length > 0 ? remoteCatalog : baseItems;
   const seenTitles = new Set<string>();
   const baseNormalized = new Set(
-    baseItems.map((b) => normalizeItemTitle(b.title))
+    effectiveBase.map((b) => normalizeItemTitle(b.title))
   );
   const customActive: MarketplaceListing[] = [];
 
@@ -260,7 +271,7 @@ export function buildCombinedCatalog(
   }
 
   const baseFiltered: MarketplaceListing[] = [];
-  for (const item of baseItems) {
+  for (const item of effectiveBase) {
     if (isItemSold(soldRegistry, item)) continue;
     const nt = normalizeItemTitle(item.title);
     if (seenTitles.has(nt)) continue;
@@ -277,6 +288,7 @@ export function toggleSavedIdInStore(id: string): string[] {
   const next = exists ? curr.filter((x) => x !== id) : [...curr, id];
   writeSavedIds(next);
   emitStoreSync();
+  void import("@/lib/backendSync").then((m) => m.syncToggleSavedToBackend(id));
   return next;
 }
 
@@ -337,6 +349,18 @@ export function publishListingToStore(input: {
   writeBalance(nextBalance);
   writeLedger([ledgerEntry, ...readLedger()]);
   emitStoreSync();
+  void import("@/lib/backendSync").then((m) =>
+    m.syncPublishListingToBackend({
+      title: cleanTitle,
+      category: input.category,
+      condition: input.condition,
+      price,
+      netPrice,
+      negotiable: input.negotiable,
+      photo: input.photo,
+      city: input.city || session?.city || "Jakarta Selatan",
+    })
+  );
   return { ok: true, listing, balance: nextBalance, ledgerEntry };
 }
 
@@ -396,6 +420,14 @@ export function upsertNegoThreadInStore(input: {
   }
   writeThreads(threads);
   emitStoreSync();
+  const latestMsg = input.messages[input.messages.length - 1];
+  void import("@/lib/backendSync").then((m) =>
+    m.syncNegoStartToBackend({
+      listingId: input.item.id,
+      message: latestMsg?.text || `Penawaran Rp ${input.offerAmount}`,
+      offerAmount: input.offerAmount,
+    })
+  );
   return updatedThread;
 }
 
@@ -565,6 +597,16 @@ export function checkoutItemsToStore(input: {
 
   purgeSoldEntriesInStore(
     input.items.map((x) => ({ id: x.id, title: x.title }))
+  );
+
+  void import("@/lib/backendSync").then((m) =>
+    m.syncCheckoutToBackend({
+      listingIds: input.items.map((x) => x.id),
+      fulfillment: input.fulfillment,
+      courier: input.courier,
+      meetupPlace: place,
+      paymentMethod: input.paymentMethod,
+    })
   );
 
   return { ok: true, orders: newOrders, balance: nextBalance, total: grandTotal };

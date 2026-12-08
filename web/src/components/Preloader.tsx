@@ -65,7 +65,7 @@ export default function Preloader({ onComplete }: PreloaderProps) {
       <div className="flex items-center justify-between">
         <span className="crosshair text-[#111214]/70" />
         <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#111214]/65">
-          SECOND® — C2C CURATED MARKETPLACE
+          SECOND® — PASAR BARANG BEKAS TERKURASI
         </span>
         <span className="crosshair text-[#111214]/70" />
       </div>
@@ -110,7 +110,7 @@ export default function Preloader({ onComplete }: PreloaderProps) {
       <div className="flex items-center justify-between">
         <span className="crosshair text-[#111214]/70" />
         <div className="flex items-baseline gap-2 font-mono text-xs tracking-[0.12em]">
-          <span className="text-[#111214]/55">LOADING</span>
+          <span className="text-[#111214]/55">MEMUAT</span>
           <span className="text-lg font-medium tabular-nums">
             {String(progress).padStart(2, "0")}%
           </span>
