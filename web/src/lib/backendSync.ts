@@ -62,6 +62,18 @@ function normalizeCondition(raw: unknown): ConditionGrade {
   return "Sangat Baik";
 }
 
+const TAG_LABEL_MAP: Record<string, string> = {
+  "VERIFIED CURATION": "KURASI TERVERIFIKASI",
+  "PRELOVED ARCHIVE": "PILIHAN FASHION",
+  "INTERIOR OBJECT": "PILIHAN INTERIOR",
+  "ANALOG AUDIO": "AUDIO ANALOG",
+};
+
+function normalizeTag(raw: unknown): string {
+  const value = String(raw || "KURASI TERVERIFIKASI").trim();
+  return TAG_LABEL_MAP[value.toUpperCase()] ?? (value || "KURASI TERVERIFIKASI");
+}
+
 function mapBackendListingToMarketplace(row: Record<string, unknown>): MarketplaceListing {
   return {
     id: String(row.id || ""),
@@ -78,7 +90,7 @@ function mapBackendListingToMarketplace(row: Record<string, unknown>): Marketpla
     summary: String(row.summary || ""),
     conditionNotes: String(row.conditionNotes ?? row.condition_notes ?? ""),
     image: resolveBackendImage(String(row.image || "")),
-    tag: String(row.tag || "VERIFIED CURATION"),
+    tag: normalizeTag(row.tag),
   };
 }
 

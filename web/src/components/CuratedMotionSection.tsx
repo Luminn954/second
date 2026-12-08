@@ -36,12 +36,12 @@ export default function CuratedMotionSection({
   const headlineRef = useRef<HTMLDivElement | null>(null);
   const dividerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const lastPhaseRef = useRef<"3D RIBBON" | "3×2 GRID">("3D RIBBON");
+  const lastPhaseRef = useRef<"TAMPILAN 3D" | "KISI 3×2">("TAMPILAN 3D");
   const manualProgressRef = useRef<number | null>(null);
   const applyMorphRef = useRef<((p: number) => void) | null>(null);
   const tweenObjRef = useRef({ p: 0 });
-  const [phaseLabel, setPhaseLabel] = useState<"3D RIBBON" | "3×2 GRID">(
-    "3D RIBBON"
+  const [phaseLabel, setPhaseLabel] = useState<"TAMPILAN 3D" | "KISI 3×2">(
+    "TAMPILAN 3D"
   );
   const [manualMode, setManualMode] = useState(false);
 
@@ -98,8 +98,8 @@ export default function CuratedMotionSection({
             : 1 - Math.pow(-2 * flattenRaw + 2, 3) / 2;
         const ribbonWeight = 1 - flatten;
 
-        const nextPhase: "3D RIBBON" | "3×2 GRID" =
-          flatten > 0.72 ? "3×2 GRID" : "3D RIBBON";
+        const nextPhase: "TAMPILAN 3D" | "KISI 3×2" =
+          flatten > 0.72 ? "KISI 3×2" : "TAMPILAN 3D";
         if (lastPhaseRef.current !== nextPhase) {
           lastPhaseRef.current = nextPhase;
           setPhaseLabel(nextPhase);
@@ -236,36 +236,36 @@ export default function CuratedMotionSection({
 
       {/* Top Subtle Status Indicator + Optional Horizontal Ribbon Controls */}
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
-        <span>PORTFOLIO BARANG KURASI</span>
+        <span>GALERI BARANG TERKURASI</span>
         <div className="hidden lg:inline-flex items-center gap-2">
           <div className="inline-flex items-center p-0.5 rounded-full border border-black/15 bg-black/[0.04]">
             <button
               type="button"
               onClick={() => scrubRibbonTo(0.18)}
               className={`px-2.5 h-6 rounded-full text-[9.5px] transition-colors cursor-pointer ${
-                phaseLabel === "3D RIBBON"
+                phaseLabel === "TAMPILAN 3D"
                   ? "bg-[#111214] text-white"
                   : "text-[#111214]/65 hover:text-[#111214]"
               }`}
             >
-              3D RIBBON
+              TAMPILAN 3D
             </button>
             <button
               type="button"
               onClick={() => scrubRibbonTo(1)}
               className={`px-2.5 h-6 rounded-full text-[9.5px] transition-colors cursor-pointer ${
-                phaseLabel === "3×2 GRID"
+                phaseLabel === "KISI 3×2"
                   ? "bg-[#111214] text-white"
                   : "text-[#111214]/65 hover:text-[#111214]"
               }`}
             >
-              3×2 GRID
+              KISI 3×2
             </button>
           </div>
           <button
             type="button"
             onClick={() => stepRibbon(-0.28)}
-            aria-label="Geser ribbon ke kiri"
+            aria-label="Geser tampilan 3D ke kiri"
             className="w-7 h-7 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3 h-3" />
@@ -273,7 +273,7 @@ export default function CuratedMotionSection({
           <button
             type="button"
             onClick={() => stepRibbon(0.28)}
-            aria-label="Geser ribbon ke kanan"
+            aria-label="Geser tampilan 3D ke kanan"
             className="w-7 h-7 rounded-full border border-black/15 text-[#111214] hover:bg-[#111214] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <ArrowRight className="w-3 h-3" />
@@ -287,7 +287,7 @@ export default function CuratedMotionSection({
               }}
               className="text-[9.5px] text-[#d9432b] hover:underline cursor-pointer"
             >
-              Auto
+              Otomatis
             </button>
           )}
         </div>
@@ -301,13 +301,13 @@ export default function CuratedMotionSection({
           className="pointer-events-none select-none lg:absolute lg:inset-0 flex flex-col items-center justify-center text-center z-0 mb-8 lg:mb-0 lg:-translate-y-10 will-change-[opacity,transform]"
         >
           <div className="font-display font-semibold uppercase tracking-[-0.045em] leading-[0.86] text-[52px] sm:text-[92px] lg:text-[132px] text-[#2a2b2e]/90">
-            CURATED IN
+            PILIHAN
           </div>
           <p className="my-2 sm:my-3 font-mono text-[9px] sm:text-[10px] tracking-[0.16em] uppercase text-[#111214]/65 max-w-xs">
-            MENJELAJAHI BARANG PRELOVED TERBAIK SETIAP HARI.
+            MENJELAJAHI BARANG BEKAS TERBAIK SETIAP HARI.
           </p>
           <div className="font-display font-semibold uppercase tracking-[-0.045em] leading-[0.86] text-[52px] sm:text-[92px] lg:text-[132px] text-[#2a2b2e]/90">
-            MOTION
+            TERKURASI
           </div>
         </div>
 
@@ -374,7 +374,7 @@ export default function CuratedMotionSection({
       {/* Bottom Footer Bar matching Trionn "Concepts, explorations... / VIEW ON DRIBBBLE →" */}
       <div className="relative z-20 flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4">
         <p className="text-[12.5px] leading-[1.5] text-[#111214]/75 max-w-[290px]">
-          Kurasi harian barang second berkualitas tinggi yang lolos verifikasi
+          Kurasi harian barang bekas berkualitas tinggi yang lolos verifikasi
           petugas dan siap dinego langsung.
         </p>
 

@@ -237,8 +237,8 @@ export function sellerListingToMarketplace(
     seller: sellerName,
     sellerUsername: item.sellerUsername,
     verifiedKyc: true,
-    summary: `Listing terkurasi ${item.category} (${item.condition}) dari ${item.city}. Siap nego atau checkout aman via Escrow SECOND®.`,
-    conditionNotes: `Kondisi ${item.condition} · Harga net ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(item.netPrice || item.price)}.`,
+    summary: `Barang bekas terkurasi kategori ${item.category} (${item.condition}) dari ${item.city}. Siap ditawar atau dibayar aman melalui rekening bersama SECOND®.`,
+    conditionNotes: `Kondisi ${item.condition} · Harga pas ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(item.netPrice || item.price)}.`,
     image: item.image,
     tag: `${item.category.toUpperCase()} · BARU TAYANG`,
   };

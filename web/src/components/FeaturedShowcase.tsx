@@ -165,7 +165,7 @@ export default function FeaturedShowcase({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55 block mb-2">
-              KATALOG PILIHAN — DATA CONTOH
+              KATALOG PILIHAN — SIAP DINEGO
             </span>
             <h2 className="text-[36px] sm:text-[52px] tracking-[-0.04em] leading-[1.02] font-normal">
               {searchQuery ? "Hasil pencarian" : "Pilihan terbaru"}
@@ -328,7 +328,7 @@ export default function FeaturedShowcase({
                   {item.verifiedKyc && (
                     <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#111214] font-mono text-[9px] tracking-[0.08em] uppercase inline-flex items-center gap-1">
                       <ShieldCheck className="w-3 h-3 text-[#d9432b]" />
-                      KYC
+                      TERVERIFIKASI
                     </span>
                   )}
                 </div>
@@ -421,16 +421,16 @@ export default function FeaturedShowcase({
         {/* Ending Collection CTA Card (matching Trionn's "Discover our complete collection") */}
         <div className="w-[86vw] sm:w-[420px] shrink-0 rounded-xl border border-black/12 bg-[#dfddd9] p-8 sm:p-10 flex flex-col justify-between min-h-[320px]">
           <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
-            KOLEKSI LENGKAP C2C
+            JUAL BARANG BEKASMU
           </span>
           <div>
             <h3 className="text-[28px] sm:text-[34px] leading-[1.1] tracking-[-0.035em] font-normal text-[#111214]">
               Punya barang berkualitas yang jarang dipakai?
             </h3>
             <p className="mt-3 text-[13px] leading-[1.55] text-[#111214]/65">
-              Pasang iklan dalam 2 menit (potongan posting Rp 1.000). Tim petugas
-              kami memverifikasi cepat via App Pengelola dan pembeli bisa
-              langsung nego atau deal aman.
+              Pasang iklan hanya dalam 2 menit dengan biaya pasang Rp 1.000 per
+              barang. Foto wajib asli, ditinjau cepat oleh petugas melalui App
+              Pengelola, dan pembeli bisa langsung menawar dengan aman.
             </p>
           </div>
           <button
@@ -453,7 +453,7 @@ export default function FeaturedShowcase({
           />
         </div>
         <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[#111214]/50 shrink-0">
-          GESER / DRAG OPSIONAL
+          GESER KE SAMPING UNTUK MELIHAT LAINNYA
         </span>
       </div>
     </section>

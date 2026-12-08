@@ -13,7 +13,8 @@ export const EMPTY_SOLD_REGISTRY: SoldRegistry = {
 // The demo order for this item is already delivered, so its marketplace post
 // should not appear as available while the sample transaction is in progress.
 export const DEFAULT_SOLD_ENTRIES = [
-  { id: "cm-05", title: "Custom Aluminum 65% & Retro Handheld" },
+  { id: "cm-05", title: "Keyboard Mekanikal Aluminium 65% & Konsol Retro" },
+  { title: "Custom Aluminum 65% & Retro Handheld" },
   { title: "Custom Aluminum 65% Keyboard" },
 ];
 

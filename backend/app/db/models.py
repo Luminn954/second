@@ -85,7 +85,7 @@ class Listing(TimestampMixin, Base):
     negotiable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     stock_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     city: Mapped[str] = mapped_column(String(100), nullable=False)
-    tag: Mapped[str] = mapped_column(String(64), nullable=False, default="VERIFIED CURATION")
+    tag: Mapped[str] = mapped_column(String(64), nullable=False, default="KURASI TERVERIFIKASI")
     photos_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING_REVIEW")
     moderation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

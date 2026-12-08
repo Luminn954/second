@@ -164,7 +164,7 @@ export default function HomePage() {
       setSavedIds(next);
       showCartToast(
         next.includes(id)
-          ? "Disimpan ke Favorit Dashboard"
+          ? "Disimpan ke Favorit Dasbor"
           : "Dihapus dari Favorit"
       );
     },
@@ -536,7 +536,7 @@ export default function HomePage() {
         onCheckoutSelected={(_ids, summaryText) => {
           syncAllFromStore();
           showCartToast(
-            summaryText || "Checkout berhasil • postingan barang terjual otomatis dihapus"
+            summaryText || "Pembayaran berhasil • iklan barang terjual otomatis dihapus"
           );
         }}
       />

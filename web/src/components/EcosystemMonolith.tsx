@@ -89,8 +89,8 @@ export default function EcosystemMonolith({
       >
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between border-t border-black/12 pt-5 mb-12 font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
-            <span>ARSITEKTUR DUA KLIEN</span>
-            <span>1 SHARED BACKEND API</span>
+            <span>SATU EKOSISTEM TERPADU</span>
+            <span>WEB PENGGUNA &amp; APP PENGELOLA</span>
           </div>
 
           <div
@@ -99,7 +99,7 @@ export default function EcosystemMonolith({
           >
             <div className="stack-word">KATALOG</div>
             <div className="stack-word text-right text-[#111214]/80">CHAT NEGO</div>
-            <div className="stack-word text-[#d9432b]">ESCROW</div>
+            <div className="stack-word text-[#d9432b]">REKBER</div>
             <div className="stack-word text-right">APP PENGELOLA</div>
           </div>
         </div>
@@ -125,7 +125,7 @@ export default function EcosystemMonolith({
           {/* Top centered eyebrow */}
           <div className="text-center mb-16">
             <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.18em] uppercase text-white/60">
-              EKOSISTEM WEB USER ↔ APP PENGELOLA
+              ALUR TERHUBUNG WEB PENGGUNA ↔ APP PENGELOLA
             </span>
           </div>
 
@@ -139,7 +139,7 @@ export default function EcosystemMonolith({
               >
                 <img
                   src="/images/stone-monolith.jpg"
-                  alt="Monolit keamanan escrow dan moderasi"
+                  alt="Ilustrasi keamanan rekening bersama dan kurasi"
                   className="w-full h-full object-cover rounded-2xl opacity-90"
                   style={{
                     maskImage:
@@ -184,14 +184,14 @@ export default function EcosystemMonolith({
           {/* Bottom Bar matching Trionn "DIFFERENT DISCIPLINES. ONE STANDARD OF CRAFT." */}
           <div className="mt-24 pt-8 border-t border-white/12 flex flex-col sm:flex-row items-center justify-between gap-6">
             <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.14em] uppercase text-white/70 text-center sm:text-left">
-              ✦ WEB USER &amp; APP PENGELOLA. SATU STANDAR KEPERCAYAAN.
+              ✦ WEB PENGGUNA &amp; APP PENGELOLA. SATU BASIS DATA, SATU STANDAR KEAMANAN.
             </span>
             <button
               type="button"
               onClick={() => onNavigate("#kurasi-motion")}
               className="mono-link text-white cursor-pointer"
             >
-              <span>LIHAT KURASI 3D</span>
+              <span>LIHAT GALERI KURASI</span>
               <span className="mono-arrow">→</span>
             </button>
           </div>

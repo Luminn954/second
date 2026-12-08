@@ -190,7 +190,7 @@ export default function ScanlineFooter({
       <div className="relative z-10 max-w-6xl mx-auto">
         {/* Top Row: Eyebrow + Live Jakarta WIB Clock */}
         <div className="flex items-center justify-between font-mono text-[10px] sm:text-[11px] tracking-[0.12em] uppercase text-white/60 pb-8">
-          <span>MULAI BERBAGI NILAI BARANG SECOND.</span>
+          <span>BERI KESEMPATAN KEDUA UNTUK BARANG BERKUALITAS.</span>
           <span className="tabular-nums">WIB → {jakartaTime}</span>
         </div>
 
@@ -225,7 +225,7 @@ export default function ScanlineFooter({
                 onClick={onOpenDashboard}
                 className="mono-link text-[#2dd4bf] hover:text-white w-full cursor-pointer"
               >
-                <span>BUKA DASHBOARD USER</span>
+                <span>BUKA DASBOR PENGGUNA</span>
                 <span className="mono-arrow">→</span>
               </button>
             ) : (
@@ -254,10 +254,11 @@ export default function ScanlineFooter({
 
           <div>
             <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45 mb-3">
-              DUKUNGAN &amp; KEMITRAAN
+              TENTANG &amp; DUKUNGAN
             </div>
-            <div className="max-w-[240px] text-white/70 leading-[1.55]">
-              Kanal kontak resmi akan diumumkan saat peluncuran.
+            <div className="max-w-[260px] text-white/70 leading-[1.55]">
+              Platform jual beli barang bekas terkurasi dengan rekening bersama,
+              chat nego, serta pilihan kurir dan ketemuan langsung.
             </div>
           </div>
 
@@ -282,13 +283,13 @@ export default function ScanlineFooter({
                 href="#cerita"
                 className="hover:text-[#ff4b2f] transition-colors"
               >
-                Contoh alur
+                Alur transaksi
               </a>
               <a
-                href="#footer"
+                href="#kurasi-motion"
                 className="hover:text-[#ff4b2f] transition-colors"
               >
-                Kontak
+                Galeri kurasi
               </a>
             </div>
           </div>

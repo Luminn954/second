@@ -23,14 +23,14 @@ export default function UserStoriesSection({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-10 border-b border-black/12">
           <div>
             <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55 block mb-2">
-              CONTOH SKENARIO — DATA SIMULASI
+              ALUR PENGGUNAAN PLATFORM
             </span>
             <h2 className="text-[38px] sm:text-[54px] tracking-[-0.04em] leading-none font-normal">
-              Contoh alur transaksi
+              Cara transaksi berjalan
             </h2>
           </div>
           <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/55">
-            ILUSTRASI PEMBELI &amp; PENJUAL DI EKOSISTEM C2C
+            PANDUAN SINGKAT PEMBELI &amp; PENJUAL
           </span>
         </div>
 
@@ -92,7 +92,7 @@ export default function UserStoriesSection({
                 onClick={onOpenSellModal}
                 className="px-6 py-3 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase hover:bg-[#d9432b] transition-colors cursor-pointer"
               >
-                GABUNG SEKARANG →
+                MULAI JUAL BARANG →
               </button>
             </div>
           </div>
