@@ -1,9 +1,11 @@
 # Barang Bekas — Marketplace C2C Platform
 
 Ekosistem Marketplace C2C barang bekas multi-kategori yang terdiri dari:
-- **Web User:** Antarmuka bagi pengguna (Pembeli & Penjual) untuk katalog, pasang iklan, chat & nego, checkout escrow, dan lacak pengiriman.
-- **App Pengelola:** Aplikasi khusus Admin & Petugas untuk moderasi listing, verifikasi KYC, penyelesaian sengketa/retur, dan pengelolaan escrow/payout.
+- **Web User:** Antarmuka bagi pengguna (Pembeli & Penjual) untuk katalog, pasang iklan, chat & nego, checkout, saldo penjual, dan pelacakan pengiriman.
+- **App Pengelola:** Aplikasi khusus Admin & Petugas untuk moderasi listing, verifikasi KYC, pengelolaan pengguna, mutasi dompet, dan payout.
 - **Shared Backend API:** Satu backend & database terpusat sebagai *Single Source of Truth* yang menyambungkan Web User dan App Pengelola secara real-time.
+
+Pembayaran order baru yang terkonfirmasi langsung menambah saldo penjual. Order lama yang masih memiliki dana tertahan tetap diselesaikan dengan alur sebelumnya.
 
 ## Struktur Target Web
 - **`web/` (Source Utama):** Aplikasi Next.js yang dipakai sebagai target utama untuk pengembangan halaman landing, login, dan deployment.

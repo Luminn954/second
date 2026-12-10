@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
+from app.core.errors import ForbiddenError
 from app.core.responses import ok
 from app.db.models import User
 from app.db.session import get_db
@@ -13,11 +15,13 @@ from app.schemas.catalog import (
     ReportCreateRequest,
 )
 from app.services.catalog_service import (
+    activate_listing_dev_by_seller,
     create_listing,
     create_user_report,
     get_seller_listing_detail,
     list_saved_listings,
     list_seller_listings,
+    mark_listing_sold,
     toggle_saved_listing,
     update_listing,
 )
@@ -57,6 +61,26 @@ def api_update_listing(
     db: Session = Depends(get_db),
 ):
     return ok(update_listing(db, user, listing_id, req))
+
+
+@router.post("/user/listings/{listing_id}/sold")
+def api_mark_listing_sold(
+    listing_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return ok(mark_listing_sold(db, user, listing_id))
+
+
+@router.post("/user/listings/{listing_id}/activate-dev")
+def api_activate_listing_dev(
+    listing_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if get_settings().app_env.lower() == "production":
+        raise ForbiddenError("Endpoint aktivasi cepat hanya tersedia di mode development.", code="DEV_ONLY")
+    return ok(activate_listing_dev_by_seller(db, user, listing_id))
 
 
 @router.get("/user/saved")

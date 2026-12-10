@@ -4,68 +4,7 @@ import json
 
 from app.core.config import get_settings
 from app.core.security import sign_hmac_payload
-from tests.conftest import auth_headers, settle_payment_via_webhook
-
-
-def test_dispute_return_and_refund_flow(client):
-    buyer_hdr = auth_headers(client, "user", "234")
-    seller_hdr = auth_headers(client, "bima.santoso", "Demo1234!")
-    cs_hdr = auth_headers(client, "cs.dispute", "Staff1234!", staff=True)
-
-    # Checkout lst-06 (Rp 1,850,000) via MEETUP + QRIS, settled via HMAC webhook
-    chk = client.post(
-        "/api/v1/user/checkout",
-        headers=buyer_hdr,
-        json={"items": [{"listing_id": "lst-06"}], "fulfillment_method": "MEETUP", "payment_method": "qris"},
-    )
-    pay = chk.json()["data"]["payment"]
-    order_id = chk.json()["data"]["orders"][0]["id"]
-    settle_payment_via_webhook(
-        client,
-        provider_reference=pay["provider_reference"],
-        amount=pay["total_amount"],
-        event_id="ev-dispute-paid-001",
-    )
-    buyer_bal_before = client.get("/api/v1/user/me", headers=buyer_hdr).json()["data"]["wallet_balance"]
-
-    # Buyer opens dispute -> freezes escrow
-    dsp_res = client.post(
-        f"/api/v1/user/orders/{order_id}/disputes",
-        headers=buyer_hdr,
-        json={"reason_code": "NOT_AS_DESCRIBED", "description": "Ukuran sepatu tidak sesuai foto dan sol terkelupas."},
-    )
-    assert dsp_res.status_code == 201
-    dispute_id = dsp_res.json()["data"]["id"]
-
-    # CS decides RETURN_REQUIRED
-    res = client.post(
-        f"/api/v1/admin/disputes/{dispute_id}/resolve",
-        headers=cs_hdr,
-        json={"decision": "RETURN_REQUIRED", "reason": "Barang tidak sesuai deskripsi, pembeli wajib retur."},
-    )
-    assert res.status_code == 200
-    assert res.json()["data"]["dispute"]["status"] == "RETURN_REQUIRED"
-
-    # Buyer ships return package
-    ret_ship = client.post(
-        f"/api/v1/user/disputes/{dispute_id}/return-ship",
-        headers=buyer_hdr,
-        json={"courier_code": "JNE", "tracking_number": "JNE-RET-100200300"},
-    )
-    assert ret_ship.status_code == 200
-    assert ret_ship.json()["data"]["status"] == "RETURN_IN_TRANSIT"
-
-    # Seller confirms return received -> buyer refunded to wallet
-    ret_conf = client.post(
-        f"/api/v1/user/disputes/{dispute_id}/return-confirm",
-        headers=seller_hdr,
-        json={"accepted": True, "note": "Paket retur sudah diterima kembali."},
-    )
-    assert ret_conf.status_code == 200
-    assert ret_conf.json()["data"]["status"] == "RESOLVED_REFUND"
-
-    buyer_bal_after = client.get("/api/v1/user/me", headers=buyer_hdr).json()["data"]["wallet_balance"]
-    assert buyer_bal_after == buyer_bal_before + 1_850_000
+from tests.conftest import auth_headers
 
 
 def test_maker_checker_dual_control_on_high_value_payout(client):

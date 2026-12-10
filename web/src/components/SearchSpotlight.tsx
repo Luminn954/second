@@ -24,6 +24,7 @@ import {
   LedgerEntry,
   NegotiationThread,
   SellerListingItem,
+  getChatCounterparty,
 } from "@/data/dashboard";
 
 export type SearchScope =
@@ -333,7 +334,8 @@ export default function SearchSpotlight({
           : t.offerState === "PENDING"
           ? "menunggu nego tawaran"
           : "ditolak";
-      const hay = `${t.buyerName} ${t.listingTitle} ${stateWord} ${msgs}`;
+      const cp = getChatCounterparty(t);
+      const hay = `${cp.name} ${t.buyerName} ${t.sellerName || ""} ${t.listingTitle} ${stateWord} ${msgs}`;
       return (
         matchesTokens(hay, parsed.textTokens) &&
         matchesPrice(t.offerAmount, parsed.minPrice, parsed.maxPrice)
@@ -344,8 +346,10 @@ export default function SearchSpotlight({
   const matchedOrders = useMemo(() => {
     return orders.filter((o) => {
       const stageWord =
-        o.stage === "PAID_IN_ESCROW"
-          ? "dibayar escrow"
+        o.stage === "WAITING_PAYMENT"
+          ? "menunggu pembayaran"
+          : o.stage === "PAID" || o.stage === "PAID_IN_ESCROW"
+          ? "dibayar"
           : o.stage === "SHIPPED"
           ? "dikirim resi perjalanan"
           : o.stage === "DELIVERED"
@@ -379,7 +383,7 @@ export default function SearchSpotlight({
 
   const matchedLedger = useMemo(() => {
     return ledger.filter((r) => {
-      const dirWord = r.amount > 0 ? "masuk saldo escrow" : "keluar tarik bayar";
+      const dirWord = r.amount > 0 ? "masuk saldo penjualan" : "keluar tarik pembayaran";
       const hay = `${r.title} ${r.orderCode} ${r.date} ${dirWord} dompet mutasi`;
       return (
         matchesTokens(hay, parsed.textTokens) &&
@@ -606,7 +610,8 @@ export default function SearchSpotlight({
   const idxOf = (id: string) => flatActions.findIndex((a) => a.id === id);
 
   const stageLabel = (stage: DashboardOrder["stage"]) => {
-    if (stage === "PAID_IN_ESCROW") return "Dibayar";
+    if (stage === "WAITING_PAYMENT") return "Menunggu pembayaran";
+    if (stage === "PAID" || stage === "PAID_IN_ESCROW") return "Dibayar";
     if (stage === "SHIPPED") return "Dikirim";
     if (stage === "DELIVERED") return "Tiba";
     if (stage === "DISPUTED") return "Komplain";
@@ -810,7 +815,7 @@ export default function SearchSpotlight({
                       id: "qa-cart",
                       icon: ShoppingBag,
                       title: `Buka Keranjang${cartCount > 0 ? ` (${cartCount})` : ""}`,
-                      sub: "Checkout aman via Escrow",
+                      sub: "Bayar lewat checkout SECOND",
                     },
                     {
                       id: "qa-wd",
@@ -1105,13 +1110,13 @@ export default function SearchSpotlight({
                             <MessageSquare className="w-3.5 h-3.5 opacity-50 shrink-0" />
                             <span className="text-[13.5px] font-medium truncate">
                               <HighlightText
-                                text={t.buyerName}
+                                text={getChatCounterparty(t).name}
                                 tokens={parsed.textTokens}
                                 isDark={isDark}
                               />
                             </span>
                             {t.unread && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#d9432b]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#00a884]" />
                             )}
                           </div>
                           <div className={`text-[11.5px] truncate mt-0.5 ${muted}`}>

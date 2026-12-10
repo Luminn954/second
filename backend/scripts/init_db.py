@@ -1,5 +1,5 @@
 """
-Idempotent MySQL initializer & dev seeder for SECOND (Barang Bekas) — 12 Essential Tables.
+Idempotent MySQL initializer & dev seeder for SECOND (Barang Bekas) — 8 Tabel Murni Bahasa Indonesia.
 """
 from __future__ import annotations
 
@@ -14,26 +14,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.security import encrypt_pii, hash_password, mask_account_number
-from app.db.base import Base
-from app.db.models import AuditLog, Category, Listing, Setting, User, WalletTransaction
+from app.core.security import encrypt_pii, hash_password, mask_account_number, utcnow
+from app.db.models import Category, Conversation, Listing, User, WalletTransaction
+from app.db.schema_sync import ensure_database_schema
 from app.db.session import SessionLocal, engine
-from app.services.settings_service import DEFAULT_COURIERS
-
-SEED_SETTINGS = {
-    "transaction_fee": (500, "Biaya layanan platform per transaksi/item (IDR)"),
-    "posting_fee": (1000, "Biaya posting iklan baru penjual (IDR)"),
-    "delivery_tax_fee": (10000, "Pajak pengiriman untuk metode DELIVERY; 0 untuk MEETUP (IDR)"),
-    "fee_cadence": ("PER_ITEM", "Basis perhitungan biaya: PER_ITEM atau PER_ORDER"),
-    "dispute_maker_checker_threshold": (2_000_000, "Ambang nominal dispute wajib dual-control (IDR)"),
-    "payout_maker_checker_threshold": (5_000_000, "Ambang nominal payout wajib dual-control (IDR)"),
-    "require_pre_moderation": (True, "Listing baru wajib melewati pre-moderation App Pengelola"),
-    "couriers": (DEFAULT_COURIERS, "Daftar kurir & tarif pengiriman"),
-    "banned_keywords": (
-        ["narkoba", "senjata api", "barang curian", "uang palsu", "judi online"],
-        "Kata terlarang otomatis ditolak saat pasang iklan",
-    ),
-}
+from app.services.settings_service import migrate_settings_to_database
 
 SEED_CATEGORIES = [
     ("cat-elektronik", "elektronik", "Elektronik", 1),
@@ -76,12 +61,171 @@ SEED_LISTINGS = [
     ("cm-05", "usr-kevin", "cat-elektronik", "Keyboard Mekanikal Aluminium 65% & Konsol Retro", "custom-aluminum-65-retro", "Keyboard mekanikal aluminium 65% bisa ganti sakelar + konsol gim retro genggam.", "Seperti Baru", "Tombol halus terawat, baterai konsol masih sangat sehat.", 2_950_000, 2_600_000, True, 0, "Tangerang", "ELEKTRONIK", "SOLD", "/images/keyboard-retro.jpg", 318),
 ]
 
+SEED_CONVERSATIONS = [
+    (
+        "neg-demo-01",
+        "lst-01",
+        "usr-demo-user",
+        "usr-rama",
+        17_400_000,
+        "PENDING",
+        "usr-demo-user",
+        1,
+        0,
+        [
+            {
+                "id": "msg-seed-01",
+                "sender": "system",
+                "sender_user_id": None,
+                "text": "Setelah sepakat, lanjutkan pembayaran lewat checkout SECOND. Saldo penjual bertambah setelah pembayaran terkonfirmasi.",
+                "offerAmount": None,
+                "offerState": None,
+                "isNetPrice": False,
+                "time": "16:40",
+                "created_at": "2026-12-08T09:40:00Z",
+            },
+            {
+                "id": "msg-seed-02",
+                "sender": "buyer",
+                "sender_user_id": "usr-demo-user",
+                "text": "Halo kak Rama, untuk Fujifilm X100V-nya shutter count aman ya? Lensa bebas jamur?",
+                "offerAmount": None,
+                "offerState": None,
+                "isNetPrice": False,
+                "time": "16:42",
+                "created_at": "2026-12-08T09:42:00Z",
+            },
+            {
+                "id": "msg-seed-03",
+                "sender": "seller",
+                "sender_user_id": "usr-rama",
+                "text": "Aman banget kak, SC di bawah 3.200 dan selalu disimpan di dry box. Lengkap kotak + charger ori. Harga pas saya Rp 17.500.000 ya.",
+                "offerAmount": 17_500_000,
+                "offerState": "COUNTERED",
+                "isNetPrice": True,
+                "time": "16:45",
+                "created_at": "2026-12-08T09:45:00Z",
+            },
+            {
+                "id": "msg-seed-04",
+                "sender": "buyer",
+                "sender_user_id": "usr-demo-user",
+                "text": "Mantap! Kalau saya tawar di Rp 17.400.000 lalu bayar lewat checkout malam ini boleh kak?",
+                "offerAmount": 17_400_000,
+                "offerState": "PENDING",
+                "isNetPrice": False,
+                "time": "16:48",
+                "created_at": "2026-12-08T09:48:00Z",
+            },
+        ],
+    ),
+    (
+        "neg-demo-02",
+        "lst-03",
+        "usr-demo-user",
+        "usr-sinta",
+        4_500_000,
+        "COUNTERED",
+        "usr-sinta",
+        1,
+        0,
+        [
+            {
+                "id": "msg-seed-05",
+                "sender": "system",
+                "sender_user_id": None,
+                "text": "Setelah sepakat, lanjutkan pembayaran lewat checkout SECOND. Saldo penjual bertambah setelah pembayaran terkonfirmasi.",
+                "offerAmount": None,
+                "offerState": None,
+                "isNetPrice": False,
+                "time": "15:05",
+                "created_at": "2026-12-08T08:05:00Z",
+            },
+            {
+                "id": "msg-seed-06",
+                "sender": "buyer",
+                "sender_user_id": "usr-demo-user",
+                "text": "Halo kak Sinta, rangka kayu walnut kursinya kokoh tanpa goyang kan? Boleh nego ke Rp 4.400.000?",
+                "offerAmount": 4_400_000,
+                "offerState": "PENDING",
+                "isNetPrice": False,
+                "time": "15:10",
+                "created_at": "2026-12-08T08:10:00Z",
+            },
+            {
+                "id": "msg-seed-07",
+                "sender": "seller",
+                "sender_user_id": "usr-sinta",
+                "text": "Kokoh banget kak, kain bouclé juga baru di-steam clean. Di Rp 4.500.000 saya lepas, bisa ketemuan COD juga kalau cocok.",
+                "offerAmount": 4_500_000,
+                "offerState": "COUNTERED",
+                "isNetPrice": False,
+                "time": "15:16",
+                "created_at": "2026-12-08T08:16:00Z",
+            },
+        ],
+    ),
+    (
+        "neg-demo-03",
+        "lst-04",
+        "usr-demo-user",
+        "usr-dimas",
+        5_850_000,
+        "ACCEPTED",
+        "usr-demo-user",
+        0,
+        0,
+        [
+            {
+                "id": "msg-seed-08",
+                "sender": "system",
+                "sender_user_id": None,
+                "text": "Setelah sepakat, lanjutkan pembayaran lewat checkout SECOND. Saldo penjual bertambah setelah pembayaran terkonfirmasi.",
+                "offerAmount": None,
+                "offerState": None,
+                "isNetPrice": False,
+                "time": "11:15",
+                "created_at": "2026-12-07T04:15:00Z",
+            },
+            {
+                "id": "msg-seed-09",
+                "sender": "buyer",
+                "sender_user_id": "usr-demo-user",
+                "text": "Halo mas Dimas, pemutar vinyl & speakernya boleh Rp 5.850.000 sekalian kabel RCA bawaannya?",
+                "offerAmount": 5_850_000,
+                "offerState": "ACCEPTED",
+                "isNetPrice": False,
+                "time": "11:20",
+                "created_at": "2026-12-07T04:20:00Z",
+            },
+            {
+                "id": "msg-seed-10",
+                "sender": "seller",
+                "sender_user_id": "usr-dimas",
+                "text": "Siap mas, boleh banget! Saya setujui harga Rp 5.850.000, paket nanti saya packing kayu & bubble wrap tebal.",
+                "offerAmount": 5_850_000,
+                "offerState": "ACCEPTED",
+                "isNetPrice": False,
+                "time": "11:23",
+                "created_at": "2026-12-07T04:23:00Z",
+            },
+            {
+                "id": "msg-seed-11",
+                "sender": "system",
+                "sender_user_id": None,
+                "text": "Harga kesepakatan Rp 5.850.000 disetujui. Lanjutkan pembayaran lewat checkout (biaya layanan Rp 500).",
+                "offerAmount": 5_850_000,
+                "offerState": "ACCEPTED",
+                "isNetPrice": False,
+                "time": "11:24",
+                "created_at": "2026-12-07T04:24:00Z",
+            },
+        ],
+    ),
+]
+
 
 def seed_database(db: Session) -> dict[str, int]:
-    for key, (val, desc) in SEED_SETTINGS.items():
-        if db.get(Setting, key) is None:
-            db.add(Setting(setting_key=key, setting_value_json=val, description=desc))
-
     for cid, slug, name, sort_idx in SEED_CATEGORIES:
         if db.get(Category, cid) is None:
             db.add(Category(id=cid, slug=slug, name=name, is_active=True, sort_order=sort_idx))
@@ -138,6 +282,7 @@ def seed_database(db: Session) -> dict[str, int]:
                 verified_kyc=kyc,
                 addresses_json=addresses,
                 bank_accounts_json=banks,
+                saved_listing_ids_json=["lst-01", "lst-03"] if uid == "usr-demo-user" else [],
                 wallet_balance=opening_bal,
             )
             db.add(user)
@@ -183,22 +328,32 @@ def seed_database(db: Session) -> dict[str, int]:
                     version=1,
                 )
             )
+    db.flush()
 
-    if db.execute(select(AuditLog).limit(1)).scalar_one_or_none() is None:
-        db.add(
-            AuditLog(
-                actor_id="stf-admin",
-                actor_role="SUPER_ADMIN",
-                action="SYSTEM_INITIALIZED",
-                entity_type="database",
-                entity_id="second",
-                detail="Database SECOND (12 tabel inti) siap melayani Web User & App Pengelola.",
+    for (
+        cid, lid, bid, sid, amt, st, by_uid, b_unread, s_unread, msgs,
+    ) in SEED_CONVERSATIONS:
+        if db.get(Conversation, cid) is None and db.get(Listing, lid) is not None:
+            db.add(
+                Conversation(
+                    id=cid,
+                    listing_id=lid,
+                    buyer_id=bid,
+                    seller_id=sid,
+                    latest_offer_amount=amt,
+                    latest_offer_status=st,
+                    latest_offer_by_user_id=by_uid,
+                    offer_listing_version=1,
+                    buyer_unread_count=b_unread,
+                    seller_unread_count=s_unread,
+                    last_message_at=utcnow(),
+                    messages_json=msgs,
+                )
             )
-        )
 
     db.commit()
     return {
-        "tables": 12,
+        "tables": 8,
         "categories": len(SEED_CATEGORIES),
         "users_and_staff": len(SEED_USERS),
         "listings": len(SEED_LISTINGS),
@@ -209,10 +364,11 @@ def main() -> None:
     if get_settings().app_env.lower() == "production":
         raise SystemExit("Refusing to run the development demo seed in production.")
 
-    Base.metadata.create_all(bind=engine, checkfirst=True)
+    ensure_database_schema(engine)
     with SessionLocal() as db:
+        migrate_settings_to_database(db)
         counts = seed_database(db)
-    print(f"SECOND MySQL (`second`, 12 essential tables) ready: {counts}")
+    print(f"SECOND MySQL (`second`) siap: {counts}")
 
 
 if __name__ == "__main__":

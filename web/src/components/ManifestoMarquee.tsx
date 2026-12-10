@@ -65,7 +65,7 @@ export default function ManifestoMarquee({
   }, []);
 
   const manifestoWords =
-    "SECOND adalah platform jual beli barang bekas terkurasi untuk memberi kesempatan kedua pada barang berkualitas — dari elektronik hingga furnitur — lengkap dengan chat nego langsung, rekening bersama, pilihan kurir atau ketemuan, serta pengawasan petugas secara langsung.".split(
+    "SECOND adalah platform jual beli barang bekas terkurasi untuk memberi kesempatan kedua pada barang berkualitas — dari elektronik hingga furnitur — lengkap dengan chat nego langsung, pembayaran yang menambah saldo penjual, pilihan kurir atau ketemuan, serta pengawasan petugas secara langsung.".split(
       " "
     );
 
@@ -135,7 +135,7 @@ export default function ManifestoMarquee({
         <div className="bg-[#e6e4e2] text-[#111214] pt-12 pb-16 border-b border-black/10 overflow-hidden">
           <div className="px-5 sm:px-8 lg:px-10 mb-5 flex items-center justify-between font-mono text-[10px] tracking-[0.14em] uppercase text-[#111214]/55">
             <span>NILAI BERKELANJUTAN. TRANSAKSI AMAN.</span>
-            <span>7 KATEGORI • REKENING BERSAMA</span>
+            <span>7 KATEGORI • PEMBAYARAN LANGSUNG</span>
           </div>
 
           <div className="animate-marquee select-none">
@@ -149,7 +149,7 @@ export default function ManifestoMarquee({
                 <span className="mx-6 text-[#d9432b]">+</span>
                 <span>NEGO</span>
                 <span className="mx-6 text-[#d9432b]">+</span>
-                <span>REKBER</span>
+                <span>PEMBAYARAN</span>
                 <span className="mx-6 text-[#d9432b]">+</span>
                 <span>TERJAGA</span>
               </div>

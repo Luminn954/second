@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_idempotency_key
+from app.core.config import get_settings
+from app.core.errors import ForbiddenError
 from app.core.responses import ok
 from app.db.models import User
 from app.db.session import get_db
@@ -15,21 +17,6 @@ from app.schemas.commerce import (
     DeliverOrderRequest,
     ShipOrderRequest,
 )
-from app.schemas.disputes import (
-    DisputeEvidenceCreateRequest,
-    DisputeOpenRequest,
-    DisputeSellerResponseRequest,
-    ReturnConfirmRequest,
-    ReturnShipRequest,
-)
-from app.services.dispute_service import (
-    add_dispute_evidence,
-    get_dispute_for_user,
-    open_dispute,
-    seller_confirm_return,
-    seller_respond_dispute,
-    submit_return_shipment,
-)
 from app.services.order_service import (
     add_to_cart,
     checkout_orders,
@@ -39,12 +26,13 @@ from app.services.order_service import (
     get_order_timeline,
     list_cart,
     list_user_orders,
+    pay_order_dev_by_buyer,
     remove_from_cart,
     ship_order_by_seller,
     update_cart_item,
 )
 
-router = APIRouter(prefix="/user", tags=["User Cart, Checkout, Orders & Disputes"])
+router = APIRouter(prefix="/user", tags=["User Cart, Checkout & Transactions"])
 
 
 @router.get("/cart")
@@ -105,6 +93,17 @@ def api_order_timeline(order_id: str, user: User = Depends(get_current_user), db
     return ok(get_order_timeline(db, user.id, order_id))
 
 
+@router.post("/orders/{order_id}/pay-dev")
+def api_pay_order_dev(
+    order_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if get_settings().app_env.lower() == "production":
+        raise ForbiddenError("Endpoint dev payment tidak tersedia di production.", code="DEV_ONLY")
+    return ok(pay_order_dev_by_buyer(db, user, order_id))
+
+
 @router.post("/orders/{order_id}/ship")
 def api_ship_order(
     order_id: str,
@@ -133,58 +132,3 @@ def api_confirm_order(
     db: Session = Depends(get_db),
 ):
     return ok(confirm_order_by_buyer(db, user, order_id, req))
-
-
-@router.post("/orders/{order_id}/disputes", status_code=201)
-def api_open_dispute(
-    order_id: str,
-    req: DisputeOpenRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    return ok(open_dispute(db, user, order_id, req))
-
-
-@router.get("/disputes/{dispute_id}")
-def api_get_dispute(dispute_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return ok(get_dispute_for_user(db, user.id, dispute_id))
-
-
-@router.post("/disputes/{dispute_id}/evidence", status_code=201)
-def api_add_dispute_evidence(
-    dispute_id: str,
-    req: DisputeEvidenceCreateRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    return ok(add_dispute_evidence(db, user, dispute_id, req))
-
-
-@router.post("/disputes/{dispute_id}/seller-response")
-def api_seller_respond_dispute(
-    dispute_id: str,
-    req: DisputeSellerResponseRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    return ok(seller_respond_dispute(db, user, dispute_id, req))
-
-
-@router.post("/disputes/{dispute_id}/return-ship")
-def api_return_ship(
-    dispute_id: str,
-    req: ReturnShipRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    return ok(submit_return_shipment(db, user, dispute_id, req))
-
-
-@router.post("/disputes/{dispute_id}/return-confirm")
-def api_return_confirm(
-    dispute_id: str,
-    req: ReturnConfirmRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    return ok(seller_confirm_return(db, user, dispute_id, req))

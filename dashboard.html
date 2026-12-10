@@ -170,8 +170,6 @@
   </style>
 </head>
 <body data-theme="dark" class="relative min-h-screen transition-colors duration-300">
-  <!-- Liquid Radial Theme Wave Host -->
-  <div id="theme-wave-root" aria-hidden="true" class="pointer-events-none fixed inset-0 z-[115]"></div>
 
   <!-- Micro-Celebration + Parabolic Fly-to-Navbar FX Canvas -->
   <canvas id="burst-canvas" aria-hidden="true" class="fixed inset-0 z-[122] pointer-events-none"></canvas>
@@ -218,7 +216,7 @@
       <!-- Minimal Right Actions -->
       <div class="flex items-center justify-end gap-2 shrink-0">
         <button type="button" id="btn-search" aria-label="Cari di seluruh dashboard (Ctrl+K)" class="h-9 w-9 xl:w-auto xl:px-3.5 rounded-full border border-current/15 bg-current/[0.04] flex items-center justify-center xl:gap-2 hover:border-current/40 cursor-pointer transition-colors"><i data-lucide="search" class="w-3.5 h-3.5 shrink-0"></i><span class="hidden xl:inline text-[12px] opacity-55">Cari</span><kbd class="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-md border border-current/15 text-[9.5px] font-medium leading-none opacity-55">⌘K</kbd></button>
-        <button type="button" id="btn-theme" aria-label="Ganti tema" class="w-9 h-9 rounded-full border border-current/15 flex items-center justify-center hover:border-current/40 cursor-pointer"><i data-lucide="sun" id="icon-theme" class="w-3.5 h-3.5"></i></button>
+        <button type="button" id="btn-chat" title="Riwayat Chat" aria-label="Riwayat Chat" class="relative w-9 h-9 rounded-full border border-current/15 flex items-center justify-center hover:border-[#00a884] hover:text-[#00a884] cursor-pointer transition-colors"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span id="chat-badge" class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00a884] text-white font-mono text-[9px] font-semibold flex items-center justify-center">0</span></button>
         <button type="button" id="btn-cart" aria-label="Keranjang" class="relative w-9 h-9 rounded-full border border-current/15 flex items-center justify-center hover:border-current/40 cursor-pointer">
           <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
           <span id="cart-badge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#d9432b] text-white font-mono text-[9px] flex items-center justify-center">0</span>
@@ -676,7 +674,15 @@
         spotlightSort: "relevan",
         spotlightIdx: 0,
         focusTargetId: null,
-        chatRole: "seller",
+        chatRole: "buyer",
+        waSelectedId: null,
+        waSearch: "",
+        waFilter: "semua",
+        waInChatSearchOpen: false,
+        waInChatSearch: "",
+        waShowInfo: false,
+        waShowOffer: false,
+        waNewChatOpen: false,
         dealMethod: "delivery",
         dealCourier: "J&T",
         dealMeetupPlace: "",
@@ -702,9 +708,9 @@
           { id: "ord-04", code: "SCD-2026-8790", role: "seller", itemTitle: "Rangefinder 35mm Vintage Lens Kit", itemImage: "./web/public/images/camera-dark.jpg", counterparty: "Fajar Nugroho", city: "Jakarta Pusat", amount: 7400000, shippingFee: 28000, taxFee: DELIVERY_TAX_FEE, platformFee: TRANSACTION_FEE, fee: TRANSACTION_FEE, courier: "AnterAja SameDay", awb: "ANT-7782910455", stage: "COMPLETED", escrowStatus: "RELEASED", updatedAt: "Selesai kemarin • Dana cair ke saldo penjual", autoCompleteHint: "Escrow telah dilepas ke dompet penjual" },
         ],
         threads: [
-          { id: "t1", buyerName: "Raka Pratama", listingTitle: "Fujifilm X100V Silver + Headphone Studio", listingPrice: 18500000, netPrice: 17500000, listingImage: "./web/public/images/camera-dark.jpg", unread: true, offerAmount: 17400000, offerState: "PENDING", messages: [{ sender: "seller", text: "Harga net / pas saya di Rp 17.500.000 ya kak.", offerAmount: 17500000, isNetPrice: true }, { sender: "buyer", text: "Shutter count aman ya kak? Boleh Rp 17.400.000 langsung checkout malam ini?", offerAmount: 17400000 }] },
-          { id: "t2", buyerName: "Sinta Wijaya", listingTitle: "Kursi Lounge Mid-Century Walnut & Bouclé", listingPrice: 4900000, netPrice: 4600000, listingImage: "./web/public/images/furniture-sunlit.jpg", unread: true, offerAmount: 4500000, offerState: "PENDING", messages: [{ sender: "buyer", text: "Rangka walnut aman tanpa bunyi? Boleh 4,5 juta?", offerAmount: 4500000 }] },
-          { id: "t3", buyerName: "Dimas Saputra", listingTitle: "Aluminum Turntable & Walnut Monitor", listingPrice: 6200000, netPrice: 5800000, listingImage: "./web/public/images/audio-desk.jpg", unread: false, offerAmount: 5850000, offerState: "ACCEPTED", messages: [{ sender: "buyer", text: "Boleh 5,85 juta sekalian kabel RCA bawaan?" }, { sender: "system", text: "Deal Rp 5.850.000 • Potongan transaksi Rp 500 saat checkout escrow" }] },
+          { id: "neg-demo-01", listingId: "lst-01", buyerName: "Kamu", buyerCity: "Jakarta Selatan", sellerName: "Rama Pratama", sellerCity: "Jakarta Selatan", myRole: "buyer", listingTitle: "Fujifilm X100V Silver + Headphone Studio", listingPrice: 18500000, netPrice: 16800000, listingImage: "./web/public/images/camera-dark.jpg", unread: true, unreadCount: 1, lastDateLabel: "Hari ini", offerAmount: 17400000, offerState: "PENDING", messages: [{ id: "m1", sender: "buyer", text: "Halo kak Rama, untuk Fujifilm X100V-nya shutter count aman ya? Lensa bebas jamur?", time: "16:42" }, { id: "m2", sender: "seller", text: "Aman banget kak, SC di bawah 3.200 dan selalu simpan di dry box. Harga pas saya Rp 17.500.000 ya.", time: "16:45", offerAmount: 17500000, isNetPrice: true }, { id: "m3", sender: "buyer", text: "Mantap! Kalau saya tawar di Rp 17.400.000 langsung bayar lewat rekber malam ini boleh kak?", time: "16:48", offerAmount: 17400000, offerState: "PENDING" }] },
+          { id: "neg-demo-02", listingId: "lst-03", buyerName: "Kamu", buyerCity: "Jakarta Selatan", sellerName: "Sinta Wijaya", sellerCity: "Surabaya", myRole: "buyer", listingTitle: "Kursi Santai Kayu Walnut & Kain Bouclé", listingPrice: 4900000, netPrice: 4300000, listingImage: "./web/public/images/furniture-sunlit.jpg", unread: true, unreadCount: 1, lastDateLabel: "Hari ini", offerAmount: 4500000, offerState: "COUNTERED", messages: [{ id: "m4", sender: "buyer", text: "Halo kak Sinta, rangka kayu walnut kursinya kokoh tanpa goyang kan? Boleh nego ke Rp 4.400.000?", time: "15:10", offerAmount: 4400000, offerState: "PENDING" }, { id: "m4b", sender: "seller", text: "Kokoh banget kak, kain bouclé juga baru di-steam clean. Di Rp 4.500.000 saya lepas, bisa ketemuan COD juga.", time: "15:16", offerAmount: 4500000, offerState: "COUNTERED" }] },
+          { id: "neg-demo-03", listingId: "lst-04", buyerName: "Kamu", buyerCity: "Jakarta Selatan", sellerName: "Dimas Saputra", sellerCity: "Yogyakarta", myRole: "buyer", listingTitle: "Pemutar Piringan Hitam Aluminium & Speaker Walnut", listingPrice: 6200000, netPrice: 5600000, listingImage: "./web/public/images/audio-desk.jpg", unread: false, unreadCount: 0, lastDateLabel: "Kemarin", offerAmount: 5850000, offerState: "ACCEPTED", messages: [{ id: "m5", sender: "buyer", text: "Halo mas Dimas, pemutar vinyl & speakernya boleh Rp 5.850.000 sekalian kabel RCA bawaannya?", time: "11:20", offerAmount: 5850000, offerState: "ACCEPTED" }, { id: "m5b", sender: "seller", text: "Siap mas, boleh banget! Saya setujui harga Rp 5.850.000, paket nanti saya packing kayu tebal.", time: "11:23", offerAmount: 5850000, offerState: "ACCEPTED" }, { id: "m6", sender: "system", text: "Harga kesepakatan Rp 5.850.000 disetujui & terkunci 24 jam menuju pembayaran rekber (biaya layanan Rp 500).", time: "11:24" }] },
         ],
         ledger: [
           { id: "lg-01", date: "07 Des • 14:15", title: "Penahanan Escrow Pembelian Keyboard 65%", orderCode: "SCD-2026-8841", type: "ESCROW_HOLD", amount: -2950000, status: "HELD" },
@@ -824,8 +830,385 @@
           return JSON.parse(raw);
         } catch { return null; }
       }
+      let REMOTE_CATALOG = [];
+      const SecondBridge = (() => {
+        const TOKEN_KEY = "second_api_tokens_v1";
+        let lastHash = "";
+        function origin() {
+          const host = window.location.hostname;
+          if (host && host !== "localhost" && host !== "127.0.0.1") {
+            const proto = window.location.protocol === "https:" ? "https:" : "http:";
+            return proto + "//" + host + ":8000";
+          }
+          return "http://127.0.0.1:8000";
+        }
+        function img(url) {
+          if (!url) return "./web/public/images/camera-dark.jpg";
+          if (url.startsWith("/uploads/")) return origin() + url;
+          if (url.startsWith("/images/") && window.location.protocol === "file:") return "./web/public" + url;
+          return url;
+        }
+        function readTokens() {
+          try { return JSON.parse(localStorage.getItem(TOKEN_KEY) || "null"); } catch { return null; }
+        }
+        function writeTokens(t) {
+          try {
+            if (!t) localStorage.removeItem(TOKEN_KEY);
+            else localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
+          } catch {}
+        }
+        async function req(path, opts = {}) {
+          const headers = { Accept: "application/json" };
+          if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+          if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
+          if (opts.auth) {
+            const tk = readTokens();
+            if (tk && tk.access_token) headers.Authorization = "Bearer " + tk.access_token;
+          }
+          const res = await fetch(origin() + "/api/v1" + path, {
+            method: opts.method || "GET",
+            headers,
+            body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+          });
+          if (res.status === 401 && opts.auth && !opts._retried) {
+            const tk = readTokens();
+            if (tk && tk.refresh_token) {
+              try {
+                const rr = await fetch(origin() + "/api/v1/auth/refresh", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ refresh_token: tk.refresh_token }),
+                });
+                const rj = await rr.json().catch(() => null);
+                if (rr.ok && rj && rj.data && rj.data.access_token) {
+                  writeTokens({ access_token: rj.data.access_token, refresh_token: rj.data.refresh_token || tk.refresh_token });
+                  return req(path, { ...opts, _retried: true });
+                }
+              } catch {}
+            }
+          }
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json || json.success === false) {
+            throw new Error((json && json.error && json.error.message) || ("HTTP_" + res.status));
+          }
+          return json;
+        }
+        function mapCatItem(r) {
+          return {
+            id: String(r.id || ""),
+            title: String(r.title || "Barang Bekas"),
+            category: String(r.category || "Elektronik"),
+            price: Number(r.price || 0),
+            minOffer: Number(r.minOffer ?? r.netPrice ?? r.price ?? 0),
+            negotiable: r.negotiable !== false,
+            condition: String(r.condition || "Sangat Baik"),
+            city: String(r.city || "Jakarta Selatan"),
+            seller: String(r.seller || "Penjual SECOND"),
+            sellerUsername: r.sellerUsername ? String(r.sellerUsername) : undefined,
+            summary: String(r.summary || ""),
+            image: img(String(r.image || "")),
+          };
+        }
+        function mapThread(r) {
+          return {
+            id: String(r.id || ""),
+            listingId: r.listing_id ? String(r.listing_id) : undefined,
+            buyerName: String(r.buyerName || "Pembeli"),
+            buyerCity: String(r.buyerCity || "Jakarta"),
+            sellerName: r.sellerName ? String(r.sellerName) : undefined,
+            sellerCity: r.sellerCity ? String(r.sellerCity) : undefined,
+            myRole: r.myRole === "buyer" || r.myRole === "seller" ? r.myRole : undefined,
+            listingTitle: String(r.listingTitle || ""),
+            listingPrice: Number(r.listingPrice || 0),
+            netPrice: Number(r.netPrice || 0),
+            listingImage: img(String(r.listingImage || "")),
+            unread: Boolean(r.unread),
+            unreadCount: Number(r.unread_count || (r.unread ? 1 : 0)),
+            lastDateLabel: "Hari ini",
+            offerAmount: Number(r.offerAmount || 0),
+            offerState: ["PENDING", "ACCEPTED", "COUNTERED", "REJECTED"].includes(String(r.offerState)) ? String(r.offerState) : "PENDING",
+            lastOfferByMe: Boolean(r.lastOfferByMe),
+            messages: Array.isArray(r.messages) ? r.messages.map((m) => ({
+              id: String(m.id || ""),
+              sender: m.sender === "seller" || m.sender === "system" ? m.sender : "buyer",
+              text: String(m.text || ""),
+              time: String(m.time || ""),
+              offerAmount: typeof m.offerAmount === "number" ? m.offerAmount : undefined,
+              isNetPrice: Boolean(m.isNetPrice),
+            })) : [],
+          };
+        }
+        function mapOrder(r) {
+          const fm = String(r.fulfillmentMethod || r.fulfillment_method || "delivery").toLowerCase();
+          return {
+            id: String(r.id || ""),
+            code: String(r.code || ""),
+            role: r.role === "seller" ? "seller" : "buyer",
+            buyerUsername: r.buyerUsername ? String(r.buyerUsername) : undefined,
+            sellerUsername: r.sellerUsername ? String(r.sellerUsername) : undefined,
+            buyerName: r.buyerName ? String(r.buyerName) : undefined,
+            listingId: r.listing_id ? String(r.listing_id) : undefined,
+            itemTitle: String(r.itemTitle || "Barang Bekas"),
+            itemImage: img(String(r.itemImage || "")),
+            counterparty: String(r.counterparty || ""),
+            city: String(r.city || "Jakarta"),
+            amount: Number(r.amount ?? r.subtotal_amount ?? 0),
+            shippingFee: Number(r.shippingFee || 0),
+            taxFee: Number(r.taxFee || 0),
+            fee: Number(r.platformFee || 500),
+            fulfillmentMethod: fm === "meetup" ? "meetup" : "delivery",
+            meetupLocation: r.meetupLocation ? String(r.meetupLocation) : undefined,
+            courier: String(r.courier || "Kurir"),
+            awb: String(r.awb || "MENUNGGU PICKUP"),
+            stage: String(r.stage || "PAID_IN_ESCROW"),
+            escrowStatus: String(r.escrowStatus || "HELD"),
+            updatedAt: r.updated_at ? `${r.stage} · ${new Date(String(r.updated_at)).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : String(r.stage || ""),
+            autoCompleteHint: r.stage === "COMPLETED" ? "Escrow telah dilepas ke dompet penjual" : "Tersinkronisasi langsung dengan database MySQL SECOND",
+          };
+        }
+        async function hydrate(forceRender = false) {
+          try {
+            const pubRes = await req("/public/listings?page_size=100");
+            if (pubRes && Array.isArray(pubRes.data)) {
+              REMOTE_CATALOG = pubRes.data.map(mapCatItem);
+              state.sold = { ids: [], titles: [] };
+            }
+          } catch {}
+          const tk = readTokens();
+          if (tk && tk.access_token) {
+            const [meR, lstR, savR, crtR, cnvR, ordR, walR] = await Promise.allSettled([
+              req("/auth/me", { auth: true }),
+              req("/user/listings", { auth: true }),
+              req("/user/saved", { auth: true }),
+              req("/user/cart", { auth: true }),
+              req("/user/conversations", { auth: true }),
+              req("/user/orders", { auth: true }),
+              req("/user/wallet", { auth: true }),
+            ]);
+            if (meR.status === "fulfilled" && meR.value.data) {
+              const u = meR.value.data;
+              user.name = String(u.full_name || u.name || user.name);
+              user.username = String(u.username || user.username);
+              user.city = String(u.city || user.city);
+              if (typeof u.wallet_balance === "number") state.balance = u.wallet_balance;
+            }
+            if (lstR.status === "fulfilled" && Array.isArray(lstR.value.data)) {
+              state.listings = lstR.value.data
+                .map((r) => ({
+                  id: String(r.id || ""),
+                  title: String(r.title || ""),
+                  category: String(r.category || "Elektronik"),
+                  price: Number(r.price || 0),
+                  netPrice: Number(r.netPrice ?? r.price ?? 0),
+                  condition: String(r.condition || "Sangat Baik"),
+                  status: String(r.status || "ACTIVE"),
+                  views: Number(r.views || 0),
+                  offersCount: Number(r.offersCount || 0),
+                  negotiable: r.negotiable !== false,
+                  city: String(r.city || user.city),
+                  sellerUsername: r.sellerUsername ? String(r.sellerUsername) : user.username,
+                  image: img(String(r.image || "")),
+                  updatedAt: "Tersinkron",
+                }))
+                .filter((x) => x.status !== "SOLD");
+            }
+            if (savR.status === "fulfilled" && Array.isArray(savR.value.data)) {
+              state.saved = savR.value.data.map((x) => String(x.id || "")).filter(Boolean);
+            }
+            if (crtR.status === "fulfilled" && crtR.value.data && Array.isArray(crtR.value.data.items)) {
+              state.cart = crtR.value.data.items.map((it) => ({ ...mapCatItem(it), selected: it.selected !== false, note: String(it.note || "") }));
+            }
+            if (cnvR.status === "fulfilled" && Array.isArray(cnvR.value.data)) {
+              state.threads = cnvR.value.data.map(mapThread);
+            }
+            if (ordR.status === "fulfilled" && Array.isArray(ordR.value.data)) {
+              state.orders = ordR.value.data.map(mapOrder);
+            }
+            if (walR.status === "fulfilled" && walR.value.data) {
+              if (typeof walR.value.data.available_balance === "number") state.balance = walR.value.data.available_balance;
+              if (Array.isArray(walR.value.data.ledger)) {
+                state.ledger = walR.value.data.ledger.map((l) => ({
+                  id: String(l.id || ""),
+                  date: String(l.date || "Hari ini"),
+                  title: String(l.title || "Mutasi Dompet"),
+                  orderCode: String(l.orderCode || "-"),
+                  type: String(l.type || "ESCROW_HOLD"),
+                  amount: Number(l.amount || 0),
+                  status: String(l.status || "SETTLED"),
+                }));
+              }
+            }
+          }
+          const nextHash = JSON.stringify([
+            REMOTE_CATALOG.map((x) => x.id),
+            state.threads.map((t) => [t.id, t.offerState, t.unreadCount, t.messages.length]),
+            state.orders.map((o) => [o.id, o.stage, o.escrowStatus]),
+            state.listings.map((l) => [l.id, l.status]),
+            state.balance,
+            state.cart.length,
+            state.saved.length,
+          ]);
+          const activeTag = document.activeElement ? document.activeElement.tagName : "";
+          const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+          if (forceRender || (nextHash !== lastHash && !isTyping)) {
+            lastHash = nextHash;
+            render();
+          }
+        }
+        function startRealtime() {
+          let ws = null;
+          let closed = false;
+          const connect = () => {
+            if (closed) return;
+            const tk = readTokens();
+            const wsBase = origin().replace(/^http/i, "ws");
+            const url = tk && tk.access_token
+              ? `${wsBase}/ws/events?audience=user&token=${encodeURIComponent(tk.access_token)}`
+              : `${wsBase}/ws/events?audience=public`;
+            try {
+              ws = new WebSocket(url);
+              ws.onmessage = () => { void hydrate(false); };
+              ws.onclose = () => { if (!closed) setTimeout(connect, 4000); };
+              ws.onerror = () => { try { ws.close(); } catch {} };
+            } catch {
+              if (!closed) setTimeout(connect, 6000);
+            }
+          };
+          connect();
+          setInterval(() => { if (document.visibilityState === "visible") void hydrate(false); }, 4000);
+          window.addEventListener("focus", () => { void hydrate(false); });
+        }
+        return {
+          hasAuth: () => Boolean(readTokens()?.access_token),
+          clearTokens: () => writeTokens(null),
+          hydrate,
+          startRealtime,
+          toggleSaved: async (id) => { if (!readTokens()?.access_token) return; try { await req(`/user/saved/${encodeURIComponent(id)}/toggle`, { method: "POST", auth: true }); await hydrate(false); } catch {} },
+          addToCart: async (id, note = "") => { if (!readTokens()?.access_token) return; try { await req("/user/cart", { method: "POST", auth: true, body: { listing_id: id, selected: true, note } }); await hydrate(false); } catch {} },
+          removeFromCart: async (id) => { if (!readTokens()?.access_token) return; try { await req(`/user/cart/${encodeURIComponent(id)}`, { method: "DELETE", auth: true }); } catch {} },
+          markRead: async (id) => { if (!readTokens()?.access_token || !String(id).startsWith("neg-")) return; try { await req(`/user/conversations/${encodeURIComponent(id)}`, { auth: true }); } catch {} },
+          startConversation: async (listingId, message, offerAmount) => {
+            if (!readTokens()?.access_token) return null;
+            try {
+              const res = await req("/user/conversations", { method: "POST", auth: true, body: { listing_id: listingId, message, offer_amount: offerAmount } });
+              await hydrate(true);
+              return res.data ? mapThread(res.data) : null;
+            } catch { return null; }
+          },
+          postMessage: async (convId, body, offerAmount, isNetPrice = false) => {
+            if (!readTokens()?.access_token || !String(convId).startsWith("neg-")) return;
+            try {
+              await req(`/user/conversations/${encodeURIComponent(convId)}/messages`, { method: "POST", auth: true, body: { body, offer_amount: offerAmount, is_net_price: isNetPrice } });
+              await hydrate(true);
+            } catch {}
+          },
+          offerAction: async (convId, action, agreedAmount) => {
+            if (!readTokens()?.access_token || !String(convId).startsWith("neg-")) return;
+            try {
+              const payload = { action };
+              if (agreedAmount !== undefined && agreedAmount !== null) payload.agreed_amount = agreedAmount;
+              await req(`/user/offers/${encodeURIComponent(convId)}/action`, { method: "POST", auth: true, body: payload });
+              await hydrate(true);
+            } catch {}
+          },
+          topupWallet: async ({ amount, method }) => {
+            if (!readTokens()?.access_token) return { ok: false };
+            try {
+              const res = await req("/user/wallet/topup", { method: "POST", auth: true, body: { amount, method } });
+              await hydrate(true);
+              return { ok: true, balance: res.data ? res.data.wallet_balance : undefined };
+            } catch (err) {
+              return { ok: false, error: err && err.message ? err.message : "Gagal top up saldo." };
+            }
+          },
+          requestPayout: async ({ amount, bankName, accountNumber, accountHolderName }) => {
+            if (!readTokens()?.access_token) return { ok: false };
+            try {
+              const res = await req("/user/payouts", {
+                method: "POST",
+                auth: true,
+                idempotencyKey: "po-html-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+                body: { amount, bank_name: bankName, account_number: accountNumber, account_holder_name: accountHolderName },
+              });
+              await hydrate(true);
+              return { ok: true, balance: res.data ? res.data.wallet_balance : undefined };
+            } catch (err) {
+              return { ok: false, error: err && err.message ? err.message : "Gagal tarik saldo." };
+            }
+          },
+          checkout: async ({ listingIds, offerIds, fulfillment, courier, meetupPlace, paymentMethod }) => {
+            if (!readTokens()?.access_token || !listingIds.length) return;
+            try {
+              const res = await req("/user/checkout", {
+                method: "POST",
+                auth: true,
+                idempotencyKey: "html-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+                body: {
+                  items: listingIds.map((listing_id) => ({ listing_id, offer_id: offerIds ? offerIds[listing_id] : undefined })),
+                  fulfillment_method: fulfillment === "meetup" ? "MEETUP" : "DELIVERY",
+                  courier_code: courier,
+                  meetup_location: meetupPlace,
+                  payment_method: paymentMethod || "qris",
+                },
+              });
+              const orders = (res.data && Array.isArray(res.data.orders)) ? res.data.orders : [];
+              for (const o of orders) {
+                if (o.id && o.payment_status === "PENDING") {
+                  try { await req(`/user/orders/${encodeURIComponent(o.id)}/pay-dev`, { method: "POST", auth: true }); } catch {}
+                }
+              }
+              await hydrate(true);
+            } catch {}
+          },
+          orderAction: async (orderId, action) => {
+            if (!readTokens()?.access_token) return;
+            try {
+              const body = action === "ship" ? {} : { note: action === "deliver" ? "Paket tiba di alamat tujuan." : "Barang diterima sesuai deskripsi." };
+              await req(`/user/orders/${encodeURIComponent(orderId)}/${action}`, { method: "POST", auth: true, body });
+              await hydrate(true);
+            } catch {}
+          },
+          publishListing: async ({ title, category, condition, price, netPrice, negotiable, photoData, city }) => {
+            if (!readTokens()?.access_token) return;
+            try {
+              let photoUrl = photoData;
+              if (String(photoUrl || "").startsWith("data:")) {
+                const blob = await (await fetch(photoUrl)).blob();
+                const form = new FormData();
+                form.append("file", blob, "photo.jpg");
+                const tk = readTokens();
+                const up = await fetch(origin() + "/api/v1/user/uploads/image?purpose=listings", {
+                  method: "POST",
+                  headers: tk && tk.access_token ? { Authorization: "Bearer " + tk.access_token } : {},
+                  body: form,
+                });
+                const uj = await up.json().catch(() => null);
+                if (up.ok && uj && uj.data && uj.data.url) photoUrl = uj.data.url;
+              }
+              const cr = await req("/user/listings", {
+                method: "POST",
+                auth: true,
+                body: { title, category, condition, price, net_price: netPrice, negotiable, city, photos: [photoUrl] },
+              });
+              if (cr.data && cr.data.id && cr.data.status === "PENDING_REVIEW") {
+                try { await req(`/user/listings/${encodeURIComponent(cr.data.id)}/activate-dev`, { method: "POST", auth: true }); } catch {}
+              }
+              await hydrate(true);
+            } catch {}
+          },
+          activateListing: async (listingId) => {
+            if (!readTokens()?.access_token) return;
+            try {
+              await req(`/user/listings/${encodeURIComponent(listingId)}/activate-dev`, { method: "POST", auth: true });
+              await hydrate(true);
+            } catch {}
+          },
+        };
+      })();
+
       function buildAvailableCatalog() {
-        const baseTitles = new Set(BASE_CATALOG.map((item) => normTitle(item.title)));
+        const effectiveBase = REMOTE_CATALOG.length > 0 ? REMOTE_CATALOG : BASE_CATALOG;
+        const baseTitles = new Set(effectiveBase.map((item) => normTitle(item.title)));
         const seen = new Set();
         const active = state.listings
           .filter((item) => item.status === "ACTIVE" && !isSoldItem(item))
@@ -848,7 +1231,7 @@
             summary: "Iklan aktif dari Toko Saya, siap dinego atau checkout escrow.",
             image: item.image || "./web/public/images/camera-dark.jpg",
           }));
-        return [...active, ...BASE_CATALOG.filter((item) => !isSoldItem(item))];
+        return [...active, ...effectiveBase.filter((item) => !isSoldItem(item))];
       }
       function persistSharedStore() {
         writeJsonStore(LISTINGS_KEY, state.listings.map(normalizeSharedListing));
@@ -881,10 +1264,51 @@
       state.saved = readSavedIds(state.saved);
       state.cart = readCartStorage(state.sold).filter((item) => !isSoldItem(item));
       const dashboardTarget = readDashboardTarget();
-      if (["beranda", "favorit", "transaksi", "toko", "dompet"].includes(dashboardTarget?.tab)) state.tab = dashboardTarget.tab;
+      if (["beranda", "favorit", "chat", "transaksi", "toko", "dompet"].includes(dashboardTarget?.tab)) state.tab = dashboardTarget.tab;
       if (["pesanan", "nego"].includes(dashboardTarget?.txSub)) state.txSub = dashboardTarget.txSub;
-      if (dashboardTarget?.threadId) { state.tab = "transaksi"; state.txSub = "nego"; }
+      if (dashboardTarget?.threadId) { state.tab = "chat"; state.waSelectedId = dashboardTarget.threadId; }
       if (dashboardTarget?.focusId) state.focusTargetId = dashboardTarget.focusId;
+
+      function getChatCounterparty(t) {
+        const cleanMe = String(user.name || "").trim().toLowerCase();
+        const buyerRaw = String(t.buyerName || "").trim();
+        const sellerRaw = String(t.sellerName || "").trim();
+        const buyerIsMe = buyerRaw.includes("(Kamu)") || buyerRaw.toLowerCase() === "kamu" || (cleanMe && buyerRaw.toLowerCase() === cleanMe);
+        const isMeBuyer = t.myRole === "buyer" || (t.myRole !== "seller" && buyerIsMe && sellerRaw.length > 0);
+        const name = isMeBuyer
+          ? (sellerRaw || buyerRaw.replace(/\s*\(Kamu\)\s*/gi, "").trim() || "Penjual SECOND")
+          : (buyerRaw.replace(/\s*\(Kamu\)\s*/gi, "").trim() || "Pembeli SECOND");
+        const city = isMeBuyer ? (t.sellerCity || t.buyerCity || "Indonesia") : (t.buyerCity || t.sellerCity || "Indonesia");
+        const parts = name.split(/\s+/).filter(Boolean);
+        const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase() || "SC";
+        return { name, city, roleLabel: isMeBuyer ? "Penjual" : "Pembeli", mySenderRole: isMeBuyer ? "buyer" : "seller", initials };
+      }
+      const WA_AVATAR_COLORS = ["bg-[#00a884] text-white", "bg-[#2563eb] text-white", "bg-[#d9432b] text-white", "bg-[#7c3aed] text-white", "bg-[#0891b2] text-white", "bg-[#c2410c] text-white"];
+      function waAvatarColor(name) {
+        let h = 0;
+        for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % WA_AVATAR_COLORS.length;
+        return WA_AVATAR_COLORS[Math.abs(h) % WA_AVATAR_COLORS.length];
+      }
+      function waHighlight(text, q) {
+        const safe = escHtml(text);
+        const clean = String(q || "").trim();
+        if (!clean) return safe;
+        const rx = new RegExp("(" + clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+        return safe.replace(rx, '<mark class="bg-[#facc15] text-[#111b21] rounded px-0.5 font-medium">$1</mark>');
+      }
+      function openWhatsAppThread(threadId) {
+        state.tab = "chat";
+        state.waSelectedId = threadId;
+        state.waNewChatOpen = false;
+        const th = state.threads.find((x) => x.id === threadId);
+        if (th) { th.unread = false; th.unreadCount = 0; state.chatRole = getChatCounterparty(th).mySenderRole; }
+        void SecondBridge.markRead(threadId);
+        render();
+        requestAnimationFrame(() => {
+          const box = document.getElementById("wa-msg-scroll");
+          if (box) box.scrollTop = box.scrollHeight;
+        });
+      }
 
       /* ---------------- HELPERS ---------------- */
       const lineCls = () => state.theme === "dark" ? "border-white/[0.1]" : "border-black/[0.1]";
@@ -1051,8 +1475,22 @@
           : "radial-gradient(circle, rgba(217,67,43,0.07) 0%, rgba(17,18,20,0.02) 42%, transparent 70%)";
         const pop = document.getElementById("profile-pop");
         pop.className = `${pop.classList.contains("hidden") ? "hidden " : ""}absolute right-0 mt-2 w-48 rounded-2xl border p-2 shadow-2xl ${sheetCls()}`;
-        const ic = document.getElementById("icon-theme");
-        ic.setAttribute("data-lucide", dark ? "sun" : "moon");
+
+        const unreadChats = state.threads.filter((t) => t.unread).length;
+        const chatBtn = document.getElementById("btn-chat");
+        if (chatBtn) {
+          chatBtn.className = `relative w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${state.tab === "chat" ? "border-[#00a884] bg-[#00a884]/15 text-[#00a884]" : "border-current/15 hover:border-[#00a884] hover:text-[#00a884]"}`;
+        }
+        const chatBadge = document.getElementById("chat-badge");
+        if (chatBadge) {
+          chatBadge.textContent = String(unreadChats);
+          chatBadge.classList.toggle("hidden", unreadChats === 0);
+        }
+        const chatPill = document.getElementById("chat-count-pill");
+        if (chatPill) {
+          chatPill.textContent = String(unreadChats);
+          chatPill.classList.toggle("hidden", unreadChats === 0);
+        }
 
         const favPill = document.getElementById("fav-count-pill");
         if (favPill) {
@@ -1065,19 +1503,22 @@
         cb.textContent = String(state.cart.length);
         cb.classList.toggle("hidden", state.cart.length === 0);
 
+        let matchedNav = false;
         document.querySelectorAll(".nav-tab").forEach((btn) => {
           const act = btn.getAttribute("data-nav") === state.tab;
           btn.className = `nav-tab relative z-10 px-3.5 lg:px-4 h-8 rounded-full text-[12.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition-colors ${act ? (dark ? "text-[#111214]" : "text-white") : (muted() + " hover:text-current")}`;
           if (act) {
+            matchedNav = true;
             ind.style.left = btn.offsetLeft + "px";
             ind.style.width = btn.offsetWidth + "px";
           }
         });
+        ind.style.opacity = matchedNav ? "1" : "0";
 
         const mob = document.getElementById("mobile-nav");
         mob.className = `md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-0.5 p-1 rounded-full border shadow-2xl backdrop-blur-xl max-w-[calc(100vw-24px)] ${lineCls()} ${dark ? "bg-[#181b21]/94" : "bg-[#f3f1ed]/95"}`;
         mob.innerHTML = [["beranda", "Beranda"], ["favorit", "Favorit"], ["transaksi", "Transaksi"], ["toko", "Toko"], ["dompet", "Dompet"]].map(([id, lbl]) => `
-          <button type="button" data-nav="${id}" class="px-3 h-8 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer ${state.tab === id ? (dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white") : muted()}">${lbl}</button>
+          <button type="button" data-nav="${id}" class="px-2.5 h-8 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer ${state.tab === id ? (dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white") : muted()}">${lbl}</button>
         `).join("");
         mob.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => { state.tab = b.getAttribute("data-nav"); render(); }));
         if (window.lucide) lucide.createIcons();
@@ -1262,8 +1703,7 @@
                         <div class="text-[12px] truncate ${muted()}">${pending[0].listingTitle}</div>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" data-deal="${pending[0].id}" class="btn-sheen px-3.5 h-9 rounded-full bg-[#d9432b] text-white text-[11.5px] font-medium cursor-pointer active:scale-95">Deal</button>
-                        <button type="button" data-open-chat="${pending[0].id}" class="px-3 h-9 rounded-full border text-[11.5px] cursor-pointer ${lineCls()}">Chat</button>
+                        <button type="button" data-open-chat="${pending[0].id}" class="px-4 h-9 rounded-full bg-[#00a884] text-white text-[11.5px] font-medium cursor-pointer">Buka Chat</button>
                       </div>
                     </div>
                   ` : ""}
@@ -1367,6 +1807,287 @@
               `}
             </div>
           `;
+        } else if (state.tab === "chat") {
+          const enriched = state.threads.map((t) => {
+            const contact = getChatCounterparty(t);
+            const lastMsg = t.messages[t.messages.length - 1];
+            return {
+              thread: t,
+              contact,
+              lastMsg,
+              lastTime: (lastMsg && lastMsg.time) || t.lastDateLabel || "Hari ini",
+              lastPreview: lastMsg ? lastMsg.text : `Tawaran ${rupiah(t.offerAmount)}`,
+              lastIsMine: lastMsg && lastMsg.sender === contact.mySenderRole,
+            };
+          });
+          const q = String(state.waSearch || "").trim().toLowerCase();
+          const unreadTotal = state.threads.filter((t) => t.unread).length;
+          const uniqueContacts = new Set(enriched.map((e) => e.contact.name.toLowerCase())).size;
+          const filtered = enriched.filter(({ thread, contact }) => {
+            if (state.waFilter === "belum_dibaca" && !thread.unread) return false;
+            if (state.waFilter === "penjual" && contact.roleLabel !== "Penjual") return false;
+            if (state.waFilter === "pembeli" && contact.roleLabel !== "Pembeli") return false;
+            if (!q) return true;
+            const hay = [contact.name, contact.city, contact.roleLabel, thread.listingTitle, ...thread.messages.map((m) => m.text)].join(" ").toLowerCase();
+            return hay.includes(q);
+          });
+          const activeEntry = state.waSelectedId ? (enriched.find((e) => e.thread.id === state.waSelectedId) || null) : null;
+          const badgeInfo = (st) => st === "ACCEPTED"
+            ? { label: "Sepakat", cls: "bg-[#00a884]/15 text-[#00a884] border-[#00a884]/30" }
+            : st === "COUNTERED"
+            ? { label: "Tawar Balik", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" }
+            : st === "REJECTED"
+            ? { label: "Ditolak", cls: "bg-rose-500/15 text-rose-400 border-rose-500/30" }
+            : { label: "Nego Aktif", cls: "bg-[#53bdeb]/15 text-[#53bdeb] border-[#53bdeb]/30" };
+          const sameContactThreads = activeEntry ? enriched.filter((e) => e.contact.name.toLowerCase() === activeEntry.contact.name.toLowerCase()) : [];
+          const waWallpaper = `url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.045' stroke-width='1.1'%3E%3Ccircle cx='22' cy='24' r='9'/%3E%3Cpath d='M78 18 l10 6 -10 6 z'/%3E%3Crect x='64' y='68' width='16' height='12' rx='3'/%3E%3Cpath d='M18 82 q10 -12 20 0 t20 0'/%3E%3Ccircle cx='96' cy='96' r='6'/%3E%3Cpath d='M42 32 h14 m-7 -7 v14'/%3E%3C/g%3E%3C/svg%3E")`;
+          const QUICK_REPLIES = ["Halo kak, barangnya masih ada?", "Boleh kurang sedikit lagi?", "Bisa ketemuan COD?", "Minta foto kondisi detailnya ya"];
+          const inChatQ = String(state.waInChatSearch || "").trim();
+          const inChatMatches = activeEntry && inChatQ ? activeEntry.thread.messages.filter((m) => m.text.toLowerCase().includes(inChatQ.toLowerCase())).length : 0;
+
+          root.innerHTML = `
+            <div class="space-y-5">
+              <div class="ed-reveal pb-4 border-b ${lineCls()} flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p class="font-mono text-[10px] tracking-[0.14em] uppercase ${muted()}">RIWAYAT OBROLAN &amp; KONTAK</p>
+                  <h1 class="font-display text-[32px] sm:text-[42px] font-medium tracking-[-0.04em] leading-none mt-1.5 flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-full bg-[#00a884]/15 text-[#00a884] inline-flex items-center justify-center"><i data-lucide="message-circle" class="w-5 h-5"></i></span>
+                    <span>Chat &amp; Riwayat Kontak</span>
+                  </h1>
+                </div>
+                <p class="text-[12.5px] max-w-md ${muted()}">Lihat bekas chatan dengan siapa saja yang pernah kamu hubungi, cari isi pesan lama, atau lanjutkan tawar-menawar langsung ala WhatsApp.</p>
+              </div>
+
+              <div class="w-full rounded-2xl border border-[#222e35] bg-[#111b21] text-[#e9edef] overflow-hidden shadow-2xl flex flex-col md:flex-row h-[calc(100vh-205px)] min-h-[560px] max-h-[800px]">
+                <!-- LEFT SIDEBAR -->
+                <aside class="w-full md:w-[345px] lg:w-[380px] shrink-0 md:border-r border-[#222e35] bg-[#111b21] flex flex-col h-full ${activeEntry ? "hidden md:flex" : "flex"}">
+                  <div class="px-4 h-16 border-b border-[#222e35] bg-[#202c33] flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-full bg-[#00a884] text-white font-display font-semibold text-[14px] flex items-center justify-center shrink-0">${escHtml(user.name.slice(0, 2).toUpperCase())}</div>
+                      <div class="min-w-0">
+                        <h2 class="text-[17px] font-semibold leading-tight">Chat</h2>
+                        <p class="text-[11px] text-[#8696a0] truncate">${uniqueContacts} kontak pernah dichat · ${state.threads.length} obrolan</p>
+                      </div>
+                    </div>
+                    <button type="button" id="wa-btn-new" title="Mulai chat baru" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${state.waNewChatOpen ? "bg-[#00a884] text-white" : "text-[#8696a0] hover:bg-[#2a3942]"}"><i data-lucide="message-square-plus" class="w-4 h-4"></i></button>
+                  </div>
+
+                  ${state.waNewChatOpen ? `
+                    <div class="flex-1 flex flex-col min-h-0">
+                      <div class="px-4 py-3 border-b border-[#222e35] flex items-center gap-2.5">
+                        <button type="button" id="wa-new-back" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#202c33] cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                        <div><div class="text-[14px] font-semibold">Chat Baru</div><div class="text-[11px] text-[#8696a0]">Pilih penjual dari katalog untuk mulai mengobrol</div></div>
+                      </div>
+                      <div class="flex-1 overflow-y-auto divide-y divide-[#222e35]">
+                        ${CATALOG.map((it) => `
+                          <button type="button" data-wa-start-item="${it.id}" class="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-[#202c33] cursor-pointer transition-colors">
+                            <div class="w-11 h-11 rounded-full font-display font-semibold text-[13px] flex items-center justify-center shrink-0 ${waAvatarColor(it.seller)}">${escHtml(it.seller.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase())}</div>
+                            <div class="min-w-0 flex-1">
+                              <div class="text-[14px] font-medium truncate">${escHtml(it.seller)}</div>
+                              <div class="text-[12px] text-[#8696a0] truncate">${escHtml(it.title)}</div>
+                              <div class="text-[11px] text-[#00a884] font-medium mt-0.5">${rupiah(it.price)} · ${escHtml(it.city)}</div>
+                            </div>
+                          </button>
+                        `).join("")}
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="px-3 pt-2.5 pb-2 border-b border-[#222e35]">
+                      <div class="flex items-center gap-2.5 px-3.5 h-9 rounded-lg bg-[#202c33]">
+                        <i data-lucide="search" class="w-4 h-4 text-[#8696a0] shrink-0"></i>
+                        <input id="wa-sidebar-search" type="text" value="${escHtml(state.waSearch)}" placeholder="Cari nama kontak, barang, atau isi chat..." class="flex-1 min-w-0 bg-transparent text-[13px] text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none" />
+                        ${state.waSearch ? `<button type="button" id="wa-sidebar-clear" class="text-[#8696a0] cursor-pointer"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ""}
+                      </div>
+                      <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        ${[["semua", "Semua"], ["belum_dibaca", unreadTotal > 0 ? `Belum dibaca (${unreadTotal})` : "Belum dibaca"], ["penjual", "Penjual"], ["pembeli", "Pembeli"]].map(([fid, flbl]) => `
+                          <button type="button" data-wa-filter="${fid}" class="px-3 h-7 rounded-full text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${state.waFilter === fid ? "bg-[#0a332c] text-[#00a884] border border-[#00a884]/35" : "bg-[#202c33] text-[#8696a0] hover:bg-[#2a3942] hover:text-[#e9edef]"}">${flbl}</button>
+                        `).join("")}
+                      </div>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto">
+                      ${filtered.length === 0 ? `
+                        <div class="px-6 py-14 text-center space-y-2 text-[#8696a0]">
+                          <i data-lucide="message-circle" class="w-10 h-10 mx-auto opacity-30"></i>
+                          <p class="text-[13.5px] font-medium text-[#e9edef]">Belum ada riwayat chat yang cocok</p>
+                          <p class="text-[12px]">Coba ubah filter atau klik tombol + di atas untuk mulai chat baru.</p>
+                        </div>
+                      ` : filtered.map(({ thread, contact, lastTime, lastPreview, lastIsMine }) => {
+                        const isSel = activeEntry && activeEntry.thread.id === thread.id;
+                        const b = badgeInfo(thread.offerState);
+                        const uCnt = thread.unread ? Math.max(1, thread.unreadCount || 1) : 0;
+                        return `
+                          <button type="button" data-wa-select="${thread.id}" class="w-full px-3.5 py-3 border-b border-[#222e35] flex items-start gap-3 text-left transition-colors cursor-pointer ${isSel ? "bg-[#2a3942]" : "hover:bg-[#202c33]"}">
+                            <div class="relative shrink-0 mt-0.5">
+                              <div class="w-12 h-12 rounded-full font-display font-semibold text-[14px] flex items-center justify-center ${waAvatarColor(contact.name)}">${escHtml(contact.initials)}</div>
+                              <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#00a884] ring-2 ring-[#111b21]"></span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-baseline justify-between gap-2">
+                                <span class="text-[15px] font-medium truncate">${escHtml(contact.name)}</span>
+                                <span class="text-[11px] shrink-0 tabular-nums ${thread.unread ? "text-[#00a884] font-semibold" : "text-[#8696a0]"}">${escHtml(lastTime)}</span>
+                              </div>
+                              <div class="mt-0.5 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1 min-w-0 text-[12.5px] ${thread.unread ? "text-[#e9edef] font-medium" : "text-[#8696a0]"}">
+                                  ${lastIsMine ? `<i data-lucide="check-check" class="w-3.5 h-3.5 text-[#53bdeb] shrink-0"></i>` : ""}
+                                  <span class="truncate">${escHtml(lastPreview)}</span>
+                                </div>
+                                ${uCnt > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-[#00a884] text-[#111b21] text-[11px] font-bold flex items-center justify-center shrink-0">${uCnt}</span>` : ""}
+                              </div>
+                              <div class="mt-2 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                  <img src="${thread.listingImage}" class="w-4 h-4 rounded object-cover shrink-0" />
+                                  <span class="text-[11px] text-[#8696a0] truncate">${escHtml(thread.listingTitle)}</span>
+                                </div>
+                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-mono uppercase border shrink-0 ${b.cls}">${b.label}</span>
+                              </div>
+                            </div>
+                          </button>
+                        `;
+                      }).join("")}
+                    </div>
+                  `}
+                </aside>
+
+                <!-- RIGHT PANE -->
+                <section class="flex-1 flex flex-col min-w-0 h-full relative bg-[#0b141a] ${activeEntry ? "flex" : "hidden md:flex"}">
+                  ${!activeEntry ? `
+                    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center relative" style="background-image:${waWallpaper}">
+                      <div class="w-20 h-20 rounded-full bg-[#00a884]/12 border border-[#00a884]/25 flex items-center justify-center mb-5"><i data-lucide="message-circle" class="w-9 h-9 text-[#00a884]"></i></div>
+                      <h3 class="font-display text-[26px] font-medium tracking-[-0.03em]">SECOND Chat</h3>
+                      <p class="mt-2 max-w-md text-[13.5px] leading-relaxed text-[#8696a0]">Pilih kontak di sebelah kiri untuk melihat bekas obrolan, cek riwayat tawaran, atau lanjutkan chat langsung seperti di WhatsApp.</p>
+                      <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11.5px]">
+                        <span class="px-3 py-1 rounded-full bg-[#182229] text-[#8696a0]">${uniqueContacts} kontak tersimpan</span>
+                        <span class="px-3 py-1 rounded-full bg-[#182229] text-[#8696a0]">${state.threads.length} riwayat obrolan</span>
+                        ${unreadTotal > 0 ? `<span class="px-3 py-1 rounded-full bg-[#00a884]/15 text-[#00a884] font-medium">${unreadTotal} belum dibaca</span>` : ""}
+                      </div>
+                      <div class="absolute bottom-6 inline-flex items-center gap-1.5 text-[11.5px] text-[#8696a0]"><i data-lucide="lock" class="w-3 h-3"></i><span>Terhubung dengan Rekening Bersama SECOND</span></div>
+                    </div>
+                  ` : `
+                    <div class="flex-1 flex min-h-0">
+                      <div class="flex-1 flex flex-col min-w-0 h-full">
+                        <div class="px-3 sm:px-4 h-16 border-b border-[#222e35] bg-[#202c33] flex items-center justify-between gap-3 shrink-0">
+                          <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <button type="button" id="wa-mobile-back" class="md:hidden w-9 h-9 rounded-full flex items-center justify-center hover:bg-[#2a3942] cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+                            <button type="button" id="wa-head-info" class="flex items-center gap-3 min-w-0 text-left cursor-pointer group">
+                              <div class="relative shrink-0">
+                                <div class="w-10 h-10 rounded-full font-display font-semibold text-[13px] flex items-center justify-center ${waAvatarColor(activeEntry.contact.name)}">${escHtml(activeEntry.contact.initials)}</div>
+                                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#00a884] ring-2 ring-[#202c33]"></span>
+                              </div>
+                              <div class="min-w-0">
+                                <div class="text-[15px] font-semibold leading-tight truncate group-hover:text-[#00a884]">${escHtml(activeEntry.contact.name)}</div>
+                                <div class="text-[11.5px] text-[#8696a0] truncate"><span class="text-[#00a884]">online</span> · ${activeEntry.contact.roleLabel} · ${escHtml(activeEntry.contact.city)}</div>
+                              </div>
+                            </button>
+                          </div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" id="wa-toggle-search" title="Cari pesan" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${state.waInChatSearchOpen ? "bg-[#00a884]/15 text-[#00a884]" : "text-[#8696a0] hover:bg-[#2a3942]"}"><i data-lucide="search" class="w-4 h-4"></i></button>
+                            <button type="button" id="wa-toggle-offer" title="Tawar harga" class="h-9 px-3 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${state.waShowOffer ? "bg-[#00a884] text-white" : "text-[#8696a0] hover:bg-[#2a3942]"}"><i data-lucide="tag" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Nego</span></button>
+                            <button type="button" id="wa-toggle-info" title="Info kontak" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${state.waShowInfo ? "bg-[#00a884]/15 text-[#00a884]" : "text-[#8696a0] hover:bg-[#2a3942]"}"><i data-lucide="info" class="w-4 h-4"></i></button>
+                          </div>
+                        </div>
+
+                        ${state.waInChatSearchOpen ? `
+                          <div class="px-4 py-2 border-b border-[#222e35] bg-[#182229] flex items-center gap-2.5 shrink-0">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-[#8696a0]"></i>
+                            <input id="wa-inchat-search" type="text" value="${escHtml(state.waInChatSearch)}" placeholder="Cari kata di dalam riwayat chat ini..." class="flex-1 bg-transparent text-[12.5px] text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none" />
+                            ${inChatQ ? `<span class="text-[11px] font-mono text-[#00a884]">${inChatMatches} cocok</span>` : ""}
+                            <button type="button" id="wa-close-search" class="text-[#8696a0] cursor-pointer"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                          </div>
+                        ` : ""}
+
+                        <div class="px-4 py-2.5 border-b border-[#222e35] bg-[#182229]/95 flex items-center justify-between gap-3 shrink-0">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <img src="${activeEntry.thread.listingImage}" class="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10" />
+                            <div class="min-w-0">
+                              <div class="text-[13px] font-medium truncate">${escHtml(activeEntry.thread.listingTitle)}</div>
+                              <div class="text-[11px] text-[#8696a0]">Katalog ${rupiah(activeEntry.thread.listingPrice)} · <span class="text-[#00a884] font-semibold">Aktif ${rupiah(activeEntry.thread.offerAmount)}</span></div>
+                            </div>
+                          </div>
+                          <span class="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border shrink-0 ${badgeInfo(activeEntry.thread.offerState).cls}">${badgeInfo(activeEntry.thread.offerState).label}</span>
+                        </div>
+
+                        <div id="wa-msg-scroll" class="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-10 py-4 space-y-2.5" style="background-image:${waWallpaper}">
+                          <div class="flex justify-center my-1"><span class="px-3 py-1 rounded-lg text-[11px] font-medium uppercase tracking-[0.04em] bg-[#182229] text-[#8696a0]">${escHtml(activeEntry.thread.lastDateLabel || "Hari ini")}</span></div>
+                          <div class="flex justify-center mb-3"><div class="max-w-md px-3.5 py-2 rounded-xl text-[11.5px] leading-relaxed text-center inline-flex items-start gap-2 bg-[#182229]/95 text-[#ffd279] border border-[#ffd279]/15"><i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#00a884]"></i><span>Pesan &amp; kesepakatan harga tercatat otomatis. Gunakan Rekening Bersama SECOND agar dana aman sampai barang diterima.</span></div></div>
+
+                          ${activeEntry.thread.messages.map((m) => {
+                            if (m.sender === "system") {
+                              return `<div class="flex justify-center py-1"><div class="max-w-md px-3.5 py-1.5 rounded-xl text-[11.5px] text-center bg-[#182229] text-[#8696a0]">${waHighlight(m.text, inChatQ)}</div></div>`;
+                            }
+                            const isMine = m.sender === activeEntry.contact.mySenderRole;
+                            return `
+                              <div class="flex ${isMine ? "justify-end" : "justify-start"}">
+                                <div class="max-w-[85%] sm:max-w-[72%] rounded-xl px-3.5 py-2 shadow-sm text-[13.5px] leading-[1.48] ${isMine ? "bg-[#005c4b] text-[#e9edef] rounded-tr-xs" : "bg-[#202c33] text-[#e9edef] rounded-tl-xs"}">
+                                  ${!isMine ? `<div class="text-[11px] font-semibold text-[#00a884] mb-0.5">${escHtml(activeEntry.contact.name)}</div>` : ""}
+                                  <div class="whitespace-pre-wrap break-words">${waHighlight(m.text, inChatQ)}</div>
+                                  ${m.offerAmount ? `<div class="mt-2 px-3 py-2 rounded-lg border-l-[3px] border-[#00a884] bg-black/20"><div class="text-[10px] uppercase tracking-[0.06em] opacity-70">${m.isNetPrice ? "Harga Pas / Net Penjual" : "Penawaran Harga"}</div><div class="font-display text-[16px] font-semibold tabular-nums mt-0.5">${rupiah(m.offerAmount)}</div></div>` : ""}
+                                  <div class="mt-1 flex items-center justify-end gap-1 text-[10.5px] opacity-65 tabular-nums"><span>${escHtml(m.time || "Hari ini")}</span>${isMine ? `<i data-lucide="check-check" class="w-3.5 h-3.5 text-[#53bdeb]"></i>` : ""}</div>
+                                </div>
+                              </div>
+                            `;
+                          }).join("")}
+                        </div>
+
+                        ${(() => {
+                          const lo = state.orders.find((o) => (activeEntry.thread.listingId && o.listingId === activeEntry.thread.listingId) || normTitle(o.itemTitle) === normTitle(activeEntry.thread.listingTitle));
+                          if (lo) {
+                            return `<div class="px-4 py-3 border-t border-[#00a884]/30 bg-[#0a332c]/85 flex flex-wrap items-center justify-between gap-2 shrink-0"><div class="text-[12px] font-semibold text-[#00a884]">✓ Pesanan ${escHtml(lo.code)} · ${escHtml(stageLbl(lo.stage))}</div><button type="button" id="wa-open-order" data-order-id="${escHtml(lo.id)}" class="px-4 h-8 rounded-full bg-[#00a884] text-white text-[11.5px] font-semibold cursor-pointer">Pantau Pesanan →</button></div>`;
+                          }
+                          return "";
+                        })()}
+
+                        ${state.waShowOffer ? `
+                          <div class="px-4 py-3 border-t border-[#222e35] bg-[#182229] space-y-2 shrink-0">
+                            <div class="text-[11px] text-[#8696a0]">Tawar-menawar bebas (mulai Rp 0 · tidak dipatok minimal/maksimal)</div>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <input id="wa-offer-input" type="number" min="0" step="1" value="${activeEntry.thread.offerAmount ?? 0}" placeholder="Nominal bebas (Rp)" class="w-40 h-8 rounded-lg px-3 text-[12px] tabular-nums bg-[#2a3942] text-[#e9edef] focus:outline-none" />
+                              <button type="button" id="wa-propose-btn" class="px-3.5 h-8 rounded-full bg-[#00a884] text-white text-[11px] font-semibold cursor-pointer">Ajukan Tawaran</button>
+                            </div>
+                          </div>
+                        ` : ""}
+
+                        <div class="px-3 pt-2 pb-1 flex flex-wrap items-center gap-1.5 bg-[#202c33]">
+                          ${QUICK_REPLIES.map((qr) => `<button type="button" data-wa-quick="${escHtml(qr)}" class="px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap border border-white/10 bg-[#2a3942] text-[#8696a0] hover:text-[#e9edef] cursor-pointer">${escHtml(qr)}</button>`).join("")}
+                        </div>
+
+                        <form id="wa-compose-form" class="px-3 py-2.5 border-t border-[#222e35] bg-[#202c33] flex items-center gap-2 shrink-0">
+                          <button type="button" id="wa-offer-icon" title="Tawar harga" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${state.waShowOffer ? "bg-[#00a884] text-white" : "text-[#8696a0] hover:bg-[#2a3942]"}"><i data-lucide="tag" class="w-4 h-4"></i></button>
+                          <input id="wa-msg-input" type="text" placeholder="Ketik pesan ke ${escHtml(activeEntry.contact.name)}..." class="flex-1 h-10 rounded-full px-4 text-[13.5px] bg-[#2a3942] text-[#e9edef] placeholder:text-[#8696a0] focus:outline-none" />
+                          <button type="submit" aria-label="Kirim pesan" class="w-10 h-10 rounded-full bg-[#00a884] hover:bg-[#029676] text-white flex items-center justify-center shrink-0 cursor-pointer"><i data-lucide="send" class="w-4 h-4"></i></button>
+                        </form>
+                      </div>
+
+                      ${state.waShowInfo ? `
+                        <aside class="hidden lg:flex w-[280px] shrink-0 border-l border-[#222e35] bg-[#111b21] flex-col h-full">
+                          <div class="px-4 h-16 border-b border-[#222e35] bg-[#202c33] flex items-center justify-between shrink-0">
+                            <span class="text-[14px] font-semibold">Info Kontak</span>
+                            <button type="button" id="wa-close-info" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#2a3942] cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                          </div>
+                          <div class="flex-1 overflow-y-auto p-5 space-y-5">
+                            <div class="flex flex-col items-center text-center">
+                              <div class="w-20 h-20 rounded-full font-display font-semibold text-[26px] flex items-center justify-center ${waAvatarColor(activeEntry.contact.name)}">${escHtml(activeEntry.contact.initials)}</div>
+                              <h4 class="mt-3 text-[17px] font-semibold">${escHtml(activeEntry.contact.name)}</h4>
+                              <p class="text-[12px] text-[#8696a0] mt-0.5">${activeEntry.contact.roleLabel} · ${escHtml(activeEntry.contact.city)}</p>
+                            </div>
+                            <div class="pt-4 border-t border-[#222e35] space-y-2.5">
+                              <div class="text-[11px] font-mono uppercase text-[#8696a0]">Barang yang Pernah Dibahas (${sameContactThreads.length})</div>
+                              ${sameContactThreads.map(({ thread }) => `
+                                <button type="button" data-wa-select="${thread.id}" class="w-full p-2.5 rounded-xl flex items-center gap-2.5 text-left cursor-pointer ${thread.id === activeEntry.thread.id ? "bg-[#2a3942]" : "hover:bg-[#202c33]"}">
+                                  <img src="${thread.listingImage}" class="w-10 h-10 rounded-lg object-cover shrink-0" />
+                                  <div class="min-w-0 flex-1"><div class="text-[12px] font-medium truncate">${escHtml(thread.listingTitle)}</div><div class="text-[11px] text-[#00a884] font-semibold">${rupiah(thread.offerAmount)}</div></div>
+                                </button>
+                              `).join("")}
+                            </div>
+                          </div>
+                        </aside>
+                      ` : ""}
+                    </div>
+                  `}
+                </section>
+              </div>
+            </div>
+          `;
         } else if (state.tab === "transaksi") {
           root.innerHTML = `
             <div class="space-y-8 max-w-4xl">
@@ -1411,6 +2132,7 @@
                             </div>
                           </div>
                           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                            <button type="button" data-ord-chat="${o.id}" class="px-3.5 h-9 rounded-full border border-[#00a884]/40 bg-[#00a884]/10 hover:bg-[#00a884] text-[#00a884] hover:text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i><span>Chat ${perspective === "seller" ? "Pembeli" : "Penjual"}</span></button>
                             ${o.stage === "PAID_IN_ESCROW" && perspective === "seller" && o.fulfillmentMethod !== "meetup" ? `<button type="button" data-ship-ord="${o.id}" class="px-5 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Penjual Kirim Paket</button>` : ""}
                             ${o.stage === "PAID_IN_ESCROW" && perspective === "buyer" && o.fulfillmentMethod !== "meetup" ? `<span class="font-mono text-[10.5px] px-3 py-1.5 rounded-full border ${lineCls()} ${muted()}">Menunggu Penjual Kirim</span>` : ""}
                             ${o.stage === "SHIPPED" ? `<span class="font-mono text-[10.5px] px-2.5 py-1 rounded-full border ${lineCls()} ${muted()}">${escHtml(o.awb)}</span>${perspective === "seller" ? `<button type="button" data-deliver-ord="${o.id}" class="px-4 h-9 rounded-full text-[12px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Sampai di Pembeli</button>` : ""}` : ""}
@@ -1499,9 +2221,12 @@
                 <div>
                   <span class="font-mono text-[10px] tracking-[0.14em] uppercase ${muted()}">Saldo Tersedia</span>
                   <div data-roll="${state.balance}" data-fmt="cur" class="font-display text-[42px] sm:text-[56px] font-medium tracking-[-0.045em] leading-none mt-2 tabular-nums">${rupiah(state.balance)}</div>
-                  <div class="mt-3 text-[13px] ${muted()}">Escrow tertahan ${rupiah(escrowHeld())} · BCA •••• 8821</div>
+                  <div class="mt-3 text-[13px] ${muted()}">Escrow tertahan ${rupiah(escrowHeld())} · Bisa Top Up &amp; Tarik kapan saja</div>
                 </div>
-                <button type="button" id="btn-open-wd" class="px-6 h-11 rounded-full text-[13px] font-medium self-start sm:self-end cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Tarik Saldo ↗</button>
+                <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+                  <button type="button" id="btn-open-topup" class="px-6 h-11 rounded-full bg-[#00a884] hover:bg-[#029676] text-white text-[13px] font-medium cursor-pointer">+ Top Up Saldo</button>
+                  <button type="button" id="btn-open-wd" class="px-6 h-11 rounded-full text-[13px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Tarik Saldo ↗</button>
+                </div>
               </section>
 
               <section id="dompet-analytics-card" class="ed-reveal rounded-3xl border p-6 space-y-5 ${lineCls()} ${subBg()}">
@@ -1991,14 +2716,12 @@
               <p class="mt-4 text-[13.5px] leading-relaxed ${muted()}">${item.summary}</p>
             </div>
             <div class="rounded-2xl border p-4 space-y-3 ${lineCls()} ${subBg()}">
-              <div class="flex items-center justify-between text-[11.5px]"><span class="${muted()}">Harga Net / Pas Penjual</span><span class="font-medium tabular-nums">${rupiah(item.minOffer)}</span></div>
-              <div class="pt-2.5 border-t ${lineCls()} flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2"><span class="font-mono text-[10px] uppercase ${muted()}">Tawar Harga</span><span id="sh-bid-save" class="px-2 py-0.5 rounded-full bg-[#d9432b]/15 text-[#ff6b52] font-mono text-[9.5px]">Hemat ${Math.round(((item.price - bid) / item.price) * 100)}%</span></div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10px] uppercase ${muted()}">Tawar Harga Bebas</span>
                 <span id="sh-bid-val" class="font-display text-[19px] font-semibold tabular-nums">${rupiah(bid)}</span>
               </div>
-              <input id="sh-bid-rng" type="range" min="${Math.round(item.price * 0.55)}" max="${Math.round(item.price * 1.1)}" step="50000" value="${bid}" class="w-full accent-[#d9432b] cursor-pointer" />
-              <div class="flex items-center gap-2"><span class="text-[11px] shrink-0 ${muted()}">Atau ketik (Rp)</span><input id="sh-bid-num" type="number" min="10000" step="1000" value="${bid}" class="flex-1 h-8 rounded-lg border px-2.5 text-[12.5px] tabular-nums bg-transparent ${lineCls()} focus:outline-none" /></div>
-              <div id="sh-bid-hint" class="text-[11.5px] leading-relaxed rounded-xl px-3 py-2 ${bid >= item.minOffer ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-300"}">${hintHtml(bid)}</div>
+              <div class="flex items-center gap-2"><span class="text-[12px] shrink-0 ${muted()}">Rp</span><input id="sh-bid-num" type="number" min="0" step="1" value="${bid}" placeholder="Tulis nominal bebas..." class="flex-1 h-10 rounded-xl border px-3 text-[14px] font-medium tabular-nums bg-transparent ${lineCls()} focus:outline-none" /></div>
+              <div class="text-[11.5px] leading-relaxed rounded-xl px-3 py-2 bg-[#00a884]/10 text-[#00a884]">Harga nego dan deal 100% bebas sesuai obrolan di ruang Chat — tidak dipatok minimal atau maksimal.</div>
             </div>
           </div>
           <div class="pt-6 mt-6 border-t border-current/10 space-y-2.5">
@@ -2011,37 +2734,30 @@
           </div>
         `, "max-w-[440px]");
         const syncBidUI = (v) => {
-          bid = Math.max(10000, Math.round(v || 0));
+          bid = Math.max(0, Math.round(v || 0));
           document.getElementById("sh-bid-val").textContent = rupiah(bid);
-          const pct = Math.round(((item.price - bid) / item.price) * 100);
-          const sv = document.getElementById("sh-bid-save");
-          if (sv) { sv.textContent = "Hemat " + pct + "%"; sv.classList.toggle("hidden", pct <= 0); }
-          const ht = document.getElementById("sh-bid-hint");
-          if (ht) {
-            ht.textContent = hintHtml(bid);
-            ht.className = `text-[11.5px] leading-relaxed rounded-xl px-3 py-2 ${bid >= item.minOffer ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-300"}`;
-          }
         };
-        document.getElementById("sh-bid-rng").addEventListener("input", (e) => {
-          syncBidUI(Number(e.target.value));
-          document.getElementById("sh-bid-num").value = String(bid);
-        });
         document.getElementById("sh-bid-num").addEventListener("input", (e) => {
           syncBidUI(Number(e.target.value));
-          document.getElementById("sh-bid-rng").value = String(bid);
         });
         document.getElementById("sh-send-offer").addEventListener("click", () => {
-          const outsideNet = bid < item.minOffer;
-          const msgs = [{ sender: "buyer", text: `Halo, boleh nego di ${rupiah(bid)}?`, offerAmount: bid }];
-          if (outsideNet) {
-            msgs.push({ sender: "seller", text: `Halo kak, harga net / pas barang ini di ${rupiah(item.minOffer)}. Kalau masih mau nego di luar harga net, yuk kita obrolin & tentukan harga bareng lewat chat ini ya!`, offerAmount: item.minOffer, isNetPrice: true });
+          if (item.sellerUsername && item.sellerUsername.toLowerCase() === String(user.username || "").toLowerCase()) {
+            notify("Ini barang milik tokomu sendiri");
+            return;
           }
-          const nid = "t-" + Date.now();
-          state.threads.unshift({ id: nid, buyerName: `${user.name} (Kamu)`, buyerCity: user.city, listingTitle: item.title, listingPrice: item.price, netPrice: item.minOffer, listingImage: item.image, unread: false, offerAmount: bid, offerState: outsideNet ? "COUNTERED" : "PENDING", messages: msgs });
+          const msgText = `Halo, boleh nego di ${rupiah(bid)}?`;
+          const nid = "neg-tmp-" + Date.now();
+          state.threads.unshift({ id: nid, listingId: item.id, buyerName: user.name, buyerCity: user.city, sellerName: item.seller, sellerCity: item.city, myRole: "buyer", listingTitle: item.title, listingPrice: item.price, netPrice: item.minOffer, listingImage: item.image, unread: false, unreadCount: 0, lastDateLabel: "Hari ini", offerAmount: bid, offerState: "PENDING", messages: [{ id: "m-" + Date.now(), sender: "buyer", text: msgText, offerAmount: bid, time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }] });
           state.chatRole = "buyer";
-          notify(outsideNet ? "Tawaran di bawah net • lanjut chat tentukan harga" : `Tawaran ${rupiah(bid)} terkirim`);
-          render();
-          openChatSheet(nid);
+          closeSheet();
+          openWhatsAppThread(nid);
+          void SecondBridge.startConversation(item.id, msgText, bid).then((realConv) => {
+            if (realConv && realConv.id && state.waSelectedId === nid) {
+              state.waSelectedId = realConv.id;
+              render();
+            }
+          });
+          notify(`Tawaran ${rupiah(bid)} terkirim ke ${item.seller}`);
         });
         document.getElementById("sh-add-cart").addEventListener("click", (e) => {
           const exists = state.cart.some((x) => x.id === item.id);
@@ -2053,12 +2769,13 @@
           }
           state.cart.push({ ...item, selected: true, note: "" });
           saveCartStorage();
+          void SecondBridge.addToCart(item.id);
           closeSheet(); notify(`"${item.title}" masuk keranjang`); updateNavChrome(); render();
         });
         document.getElementById("sh-buy-now").addEventListener("click", () => {
           const existing = state.cart.find((x) => x.id === item.id);
           if (existing) existing.selected = true;
-          else state.cart.push({ ...item, selected: true, note: "" });
+          else { state.cart.push({ ...item, selected: true, note: "" }); void SecondBridge.addToCart(item.id); }
           saveCartStorage();
           updateNavChrome();
           openCartSheet();
@@ -2138,15 +2855,19 @@
         sheetRoot.querySelectorAll("[data-ch-role]").forEach((b) => b.addEventListener("click", () => { state.chatRole = b.getAttribute("data-ch-role"); openChatSheet(id); }));
         document.getElementById("ch-send-net")?.addEventListener("click", () => {
           const val = Math.max(10000, Number(document.getElementById("ch-price-in")?.value) || netPrice);
+          const txt = `Harga net / pas saya di ${rupiah(val)} ya kak. Kalau ingin harga berbeda dari net, yuk diskusikan lagi di chat ini.`;
           th.netPrice = val; th.offerAmount = val; th.offerState = "COUNTERED";
-          th.messages.push({ sender: "seller", text: `Harga net / pas saya di ${rupiah(val)} ya kak. Kalau ingin harga berbeda dari net, yuk diskusikan lagi di chat ini.`, offerAmount: val, isNetPrice: true });
+          th.messages.push({ sender: "seller", text: txt, offerAmount: val, isNetPrice: true });
+          void SecondBridge.postMessage(th.id, txt, val, true);
           notify(`Harga net ${rupiah(val)} dikirim`); openChatSheet(id); render();
         });
         document.getElementById("ch-propose")?.addEventListener("click", () => {
           const val = Math.max(10000, Number(document.getElementById("ch-price-in")?.value) || th.offerAmount);
           const rel = val > netPrice ? "di atas harga net" : val < netPrice ? "di bawah harga net" : "pas di harga net";
+          const txt = `Boleh kita sepakati di ${rupiah(val)} (${rel}) kak?`;
           th.offerAmount = val; th.offerState = "PENDING";
-          th.messages.push({ sender: "buyer", text: `Boleh kita sepakati di ${rupiah(val)} (${rel}) kak?`, offerAmount: val });
+          th.messages.push({ sender: "buyer", text: txt, offerAmount: val });
+          void SecondBridge.postMessage(th.id, txt, val, false);
           notify(`Usulan ${rupiah(val)} dikirim`); openChatSheet(id); render();
         });
         document.getElementById("ch-acc")?.addEventListener("click", (e) => {
@@ -2154,9 +2875,10 @@
           th.offerAmount = val; th.offerState = "ACCEPTED";
           triggerBurst(e.clientX, e.clientY, "celebrate", "Deal " + rupiah(val));
           th.messages.push({ sender: "system", text: `Deal disepakati ${rupiah(val)} • Siap checkout escrow (potongan transaksi ${rupiah(TRANSACTION_FEE)})` });
+          void SecondBridge.offerAction(th.id, "ACCEPT");
           notify(`Harga ${rupiah(val)} disepakati`); openChatSheet(id); render();
         });
-        document.getElementById("ch-rej")?.addEventListener("click", () => { th.offerState = "REJECTED"; notify("Tawaran ditolak"); openChatSheet(id); render(); });
+        document.getElementById("ch-rej")?.addEventListener("click", () => { th.offerState = "REJECTED"; void SecondBridge.offerAction(th.id, "REJECT"); notify("Tawaran ditolak"); openChatSheet(id); render(); });
         sheetRoot.querySelectorAll("[data-dm]").forEach((b) => b.addEventListener("click", () => { state.dealMethod = b.getAttribute("data-dm"); openChatSheet(id); }));
         sheetRoot.querySelectorAll("[data-dc]").forEach((b) => b.addEventListener("click", () => { state.dealCourier = b.getAttribute("data-dc"); openChatSheet(id); }));
         document.getElementById("ch-meetup-in")?.addEventListener("input", (e) => { state.dealMeetupPlace = e.target.value; });
@@ -2169,9 +2891,13 @@
           th.offerState = "ACCEPTED";
           th.unread = false;
           th.messages.push({ sender: "system", text: isMeetup ? `Metode deal: Ketemuan (COD) di ${place} • Ongkir Rp 0 • Pajak Rp 0 • Potongan ${rupiah(TRANSACTION_FEE)}` : `Metode deal: Delivery (${state.dealCourier}) • Ongkir ${rupiah(shipFee)} + Pajak pengiriman ${rupiah(taxFee)} + Potongan ${rupiah(TRANSACTION_FEE)}` });
-          state.orders.unshift({ id: "o-deal-" + Date.now(), code, role: "buyer", itemTitle: th.listingTitle, itemImage: th.listingImage, counterparty: th.buyerName, amount: th.offerAmount, shippingFee: shipFee, taxFee, fee: TRANSACTION_FEE, fulfillmentMethod: state.dealMethod, meetupLocation: isMeetup ? place : undefined, courier: isMeetup ? "Ketemuan (COD)" : state.dealCourier, awb: isMeetup ? place : "Menunggu pickup", stage: isMeetup ? "DELIVERED" : "PAID_IN_ESCROW", escrowStatus: "HELD" });
+          state.orders.unshift({ id: "o-deal-" + Date.now(), code, role: "buyer", listingId: th.listingId, itemTitle: th.listingTitle, itemImage: th.listingImage, counterparty: th.buyerName, amount: th.offerAmount, shippingFee: shipFee, taxFee, fee: TRANSACTION_FEE, fulfillmentMethod: state.dealMethod, meetupLocation: isMeetup ? place : undefined, courier: isMeetup ? "Ketemuan (COD)" : state.dealCourier, awb: isMeetup ? place : "Menunggu pickup", stage: isMeetup ? "DELIVERED" : "PAID_IN_ESCROW", escrowStatus: "HELD" });
           state.ledger.unshift({ id: "l-deal-" + Date.now(), date: "Hari ini", title: isMeetup ? `Escrow Deal (Ketemuan) — ${th.listingTitle}` : `Escrow Deal (${state.dealCourier} · Pajak ${rupiah(taxFee)}) — ${th.listingTitle}`, orderCode: code, type: "ESCROW_HOLD", amount: -dealGrand, status: "HELD" });
-          markSoldAndPurge([{ title: th.listingTitle }]);
+          const lid = th.listingId || (CATALOG.find((c) => normTitle(c.title) === normTitle(th.listingTitle)) || {}).id;
+          if (lid) {
+            void SecondBridge.checkout({ listingIds: [lid], offerIds: String(th.id).startsWith("neg-") ? { [lid]: th.id } : undefined, fulfillment: state.dealMethod, courier: state.dealCourier, meetupPlace: isMeetup ? place : undefined, paymentMethod: "qris" });
+          }
+          markSoldAndPurge([{ id: lid, title: th.listingTitle }]);
           closeSheet(); state.tab = "transaksi"; state.txSub = "pesanan";
           notify(isMeetup ? `Deal Ketemuan ${rupiah(th.offerAmount)} (${code}) · Postingan terjual otomatis dihapus` : `Deal Delivery (${state.dealCourier}) ${rupiah(th.offerAmount)} (${code}) • Postingan terjual otomatis dihapus`);
           render();
@@ -2181,6 +2907,7 @@
           const v = document.getElementById("ch-in").value.trim();
           if (!v) return;
           th.messages.push({ sender: role, text: v });
+          void SecondBridge.postMessage(th.id, v);
           openChatSheet(id);
           persistSharedStore();
         });
@@ -2308,6 +3035,7 @@
           state.listings.unshift({ id, title, category, condition, price, netPrice, status: "ACTIVE", views: 1, offersCount: 0, negotiable: !fxInp.checked, city: user.city, sellerUsername: user.username, image: photoData, updatedAt: "Baru saja" });
           state.balance -= POSTING_FEE;
           state.ledger.unshift({ id: "l-post-" + Date.now(), date: "Hari ini", title: `Potongan Posting Iklan — ${title}`, type: "LISTING_FEE", amount: -POSTING_FEE, status: "SETTLED" });
+          void SecondBridge.publishListing({ title, category, condition, price, netPrice, negotiable: !fxInp.checked, photoData, city: user.city });
           closeSheet(); state.tab = "toko"; state.focusTargetId = "listing-" + id; notify(`Iklan aktif di Katalog & Toko • Potongan posting ${rupiah(POSTING_FEE)}`); render();
         });
       }
@@ -2429,7 +3157,9 @@
           else { closeSheet(); state.tab = "beranda"; render(); }
         }));
         sheetRoot.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => {
-          state.cart = state.cart.filter((x) => x.id !== b.getAttribute("data-rm"));
+          const rid = b.getAttribute("data-rm");
+          state.cart = state.cart.filter((x) => x.id !== rid);
+          void SecondBridge.removeFromCart(rid);
           saveCartStorage(); updateNavChrome(); openCartSheet(); render();
         }));
         sheetRoot.querySelectorAll("[data-cm]").forEach((b) => b.addEventListener("click", () => { state.dealMethod = b.getAttribute("data-cm"); openCartSheet(); }));
@@ -2455,6 +3185,7 @@
           if (state.cartPayment === "saldo") state.balance = Math.max(0, state.balance - grandTotal);
           const checkedOutTitles = new Set(selItems.map((item) => normTitle(item.title)));
           state.threads = state.threads.map((thread) => checkedOutTitles.has(normTitle(thread.listingTitle)) ? { ...thread, unread: false, offerState: "ACCEPTED" } : thread);
+          void SecondBridge.checkout({ listingIds: selItems.map((x) => x.id), fulfillment: state.dealMethod, courier: state.dealCourier, meetupPlace: meetup ? place : undefined, paymentMethod: state.cartPayment });
           markSoldAndPurge(selItems.map((x) => ({ id: x.id, title: x.title })));
           closeSheet(); state.tab = "transaksi"; state.txSub = "pesanan";
           notify(meetup ? `${selItems.length} pesanan ketemuan (${payLabel}) • Postingan terjual otomatis dihapus` : `${selItems.length} pesanan Delivery ${state.dealCourier} (${payLabel}) • Postingan terjual otomatis dihapus`);
@@ -2462,25 +3193,105 @@
         });
       }
 
+      function openTopupSheet() {
+        let method = "QRIS";
+        showSheet(`
+          <div>
+            <div class="flex items-center justify-between pb-5 border-b border-current/10"><h2 class="font-display text-[24px] font-medium">Top Up Saldo</h2><button type="button" data-close-sheet class="w-8 h-8 rounded-full border ${lineCls()} flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+            <form id="f-tp" class="mt-6 space-y-5">
+              <div><span class="text-[12px] ${muted()}">Saldo Saat Ini</span><div class="font-display text-[28px] font-medium mt-0.5 tabular-nums">${rupiah(state.balance)}</div></div>
+              <div>
+                <label class="block text-[12px] mb-2 ${muted()}">Metode Pengisian</label>
+                <div class="grid grid-cols-2 gap-2">
+                  ${["QRIS","VA BCA","VA Mandiri","VA BRI","GoPay","DANA"].map((m) => `<button type="button" data-tp-m="${m}" class="h-9 rounded-xl border text-[12px] font-medium cursor-pointer ${m === "QRIS" ? "border-[#00a884] bg-[#00a884]/15 text-[#00a884]" : lineCls() + " " + muted()}">${m}</button>`).join("")}
+                </div>
+              </div>
+              <div>
+                <label class="block text-[12px] mb-1.5 ${muted()}">Nominal Top Up (Rp)</label>
+                <input id="ftp-amt" required type="number" min="1000" max="500000000" step="1" value="500000" class="w-full h-12 rounded-xl border px-4 text-[16px] font-medium tabular-nums ${lineCls()} ${subBg()}" />
+                <div class="mt-2.5 flex flex-wrap gap-1.5">
+                  ${[50000,100000,250000,500000,1000000].map((v) => `<button type="button" data-tp-q="${v}" class="px-3 h-7 rounded-full border text-[11px] cursor-pointer ${lineCls()}">+${rupiah(v)}</button>`).join("")}
+                </div>
+              </div>
+            </form>
+          </div>
+          <button type="submit" form="f-tp" class="w-full h-11 rounded-full bg-[#00a884] hover:bg-[#029676] text-white text-[13px] font-semibold cursor-pointer">Isi Saldo Sekarang</button>
+        `, "max-w-[420px]");
+        sheetRoot.querySelectorAll("[data-tp-m]").forEach((b) => b.addEventListener("click", () => {
+          method = b.getAttribute("data-tp-m") || "QRIS";
+          sheetRoot.querySelectorAll("[data-tp-m]").forEach((btn) => {
+            const act = btn.getAttribute("data-tp-m") === method;
+            btn.className = `h-9 rounded-xl border text-[12px] font-medium cursor-pointer ${act ? "border-[#00a884] bg-[#00a884]/15 text-[#00a884]" : lineCls() + " " + muted()}`;
+          });
+        }));
+        sheetRoot.querySelectorAll("[data-tp-q]").forEach((b) => b.addEventListener("click", () => {
+          const inp = document.getElementById("ftp-amt");
+          if (inp) inp.value = b.getAttribute("data-tp-q");
+        }));
+        document.getElementById("f-tp").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const amt = Math.round(Number(document.getElementById("ftp-amt").value) || 0);
+          if (amt < 1000) { notify("Nominal top up minimal Rp 1.000"); return; }
+          const res = await SecondBridge.topupWallet({ amount: amt, method });
+          if (res.ok) {
+            if (typeof res.balance === "number") state.balance = res.balance;
+            closeSheet(); notify(`Top up ${rupiah(amt)} via ${method} berhasil masuk Dompet`); render();
+          } else if (res.error) {
+            notify(res.error);
+          } else {
+            state.balance += amt;
+            state.ledger.unshift({ id: "l-tp-" + Date.now(), date: "Hari ini", title: `Top Up Saldo via ${method}`, amount: amt });
+            closeSheet(); notify(`Top up ${rupiah(amt)} via ${method} berhasil`); render();
+          }
+        });
+      }
+
       function openWithdrawSheet() {
         const dark = state.theme === "dark";
+        let bank = "BCA";
         showSheet(`
           <div>
             <div class="flex items-center justify-between pb-5 border-b border-current/10"><h2 class="font-display text-[24px] font-medium">Tarik Saldo</h2><button type="button" data-close-sheet class="w-8 h-8 rounded-full border ${lineCls()} flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-            <form id="f-wd" class="mt-6 space-y-5">
-              <div><span class="text-[12px] ${muted()}">Tersedia</span><div class="font-display text-[28px] font-medium mt-0.5">${rupiah(state.balance)}</div></div>
-              <div><label class="block text-[12px] mb-1.5 ${muted()}">Nominal ke BCA •••• 8821</label><input id="fw-amt" required type="number" min="50000" max="${state.balance}" step="1000" value="${Math.min(2000000, state.balance)}" class="w-full h-12 rounded-xl border px-4 text-[16px] font-medium ${lineCls()} ${subBg()}" /></div>
+            <form id="f-wd" class="mt-6 space-y-4">
+              <div><span class="text-[12px] ${muted()}">Tersedia</span><div class="font-display text-[28px] font-medium mt-0.5 tabular-nums">${rupiah(state.balance)}</div></div>
+              <div>
+                <label class="block text-[12px] mb-1.5 ${muted()}">Bank / E-Wallet Tujuan</label>
+                <div class="flex flex-wrap gap-1.5">
+                  ${["BCA","BRI","BNI","Mandiri","GoPay","OVO","DANA"].map((bk) => `<button type="button" data-wd-b="${bk}" class="px-3 h-7 rounded-full border text-[11.5px] font-medium cursor-pointer ${bk === "BCA" ? (dark ? "bg-white text-[#111214] border-white" : "bg-[#111214] text-white border-[#111214]") : lineCls() + " " + muted()}">${bk}</button>`).join("")}
+                </div>
+              </div>
+              <div><label class="block text-[12px] mb-1 ${muted()}">Nomor Rekening / No. HP</label><input id="fw-acc" required type="text" value="8821049921" placeholder="Contoh: 8821049921" class="w-full h-10 rounded-xl border px-3.5 text-[13.5px] tabular-nums ${lineCls()} ${subBg()}" /></div>
+              <div><label class="block text-[12px] mb-1 ${muted()}">Nama Pemilik</label><input id="fw-holder" type="text" value="${escHtml(user.name)}" class="w-full h-10 rounded-xl border px-3.5 text-[13.5px] ${lineCls()} ${subBg()}" /></div>
+              <div><label class="block text-[12px] mb-1.5 ${muted()}">Nominal Tarik (Min. Rp 10.000)</label><input id="fw-amt" required type="number" min="10000" max="${state.balance}" step="1" value="${Math.min(100000, state.balance)}" class="w-full h-12 rounded-xl border px-4 text-[16px] font-medium tabular-nums ${lineCls()} ${subBg()}" /></div>
             </form>
           </div>
-          <button type="submit" form="f-wd" class="w-full h-11 rounded-full text-[13px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Kirim ke BCA</button>
-        `, "max-w-[400px]");
-        document.getElementById("f-wd").addEventListener("submit", (e) => {
+          <button type="submit" form="f-wd" class="w-full h-11 rounded-full text-[13px] font-medium cursor-pointer ${dark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"}">Tarik Saldo Sekarang</button>
+        `, "max-w-[420px]");
+        sheetRoot.querySelectorAll("[data-wd-b]").forEach((b) => b.addEventListener("click", () => {
+          bank = b.getAttribute("data-wd-b") || "BCA";
+          sheetRoot.querySelectorAll("[data-wd-b]").forEach((btn) => {
+            const act = btn.getAttribute("data-wd-b") === bank;
+            btn.className = `px-3 h-7 rounded-full border text-[11.5px] font-medium cursor-pointer ${act ? (dark ? "bg-white text-[#111214] border-white" : "bg-[#111214] text-white border-[#111214]") : lineCls() + " " + muted()}`;
+          });
+        }));
+        document.getElementById("f-wd").addEventListener("submit", async (e) => {
           e.preventDefault();
-          const amt = Number(document.getElementById("fw-amt").value) || 0;
-          if (amt < 50000 || amt > state.balance) { notify("Nominal tidak sesuai saldo"); return; }
-          state.balance -= amt;
-          state.ledger.unshift({ id: "l-" + Date.now(), date: "Hari ini", title: "Tarik ke BCA •••• 8821", amount: -amt });
-          closeSheet(); notify(`${rupiah(amt)} dikirim ke BCA`); render();
+          const amt = Math.round(Number(document.getElementById("fw-amt").value) || 0);
+          const acc = (document.getElementById("fw-acc").value || "").trim();
+          const holder = (document.getElementById("fw-holder").value || "").trim() || user.name;
+          if (amt < 10000 || amt > state.balance) { notify("Nominal tarik minimal Rp 10.000 dan tidak melebihi saldo"); return; }
+          if (acc.length < 5) { notify("Isi nomor rekening / e-wallet minimal 5 digit"); return; }
+          const res = await SecondBridge.requestPayout({ amount: amt, bankName: bank, accountNumber: acc, accountHolderName: holder });
+          if (res.ok) {
+            if (typeof res.balance === "number") state.balance = res.balance;
+            closeSheet(); notify(`Tarik saldo ${rupiah(amt)} ke ${bank} diproses`); render();
+          } else if (res.error) {
+            notify(res.error);
+          } else {
+            state.balance = Math.max(0, state.balance - amt);
+            state.ledger.unshift({ id: "l-" + Date.now(), date: "Hari ini", title: `Tarik ke ${bank} •••• ${acc.slice(-4)}`, amount: -amt });
+            closeSheet(); notify(`${rupiah(amt)} dikirim ke ${bank}`); render();
+          }
         });
       }
 
@@ -2512,6 +3323,7 @@
             });
           }
           notify(exists ? "Dihapus dari Favorit" : "Disimpan ke Favorit");
+          void SecondBridge.toggleSaved(id);
           render();
         }));
         document.querySelectorAll("[data-quick-cart]").forEach((b) => b.addEventListener("click", (e) => {
@@ -2524,6 +3336,7 @@
           }
           state.cart.push({ ...item, selected: true, note: "" });
           saveCartStorage();
+          void SecondBridge.addToCart(item.id);
           launchOrb(e.clientX, e.clientY, document.getElementById("btn-cart"), "#fbbf24", () => {
             const cb = document.getElementById("btn-cart");
             if (cb) { cb.classList.remove("animate-badgeBounce"); void cb.offsetWidth; cb.classList.add("animate-badgeBounce"); }
@@ -2551,12 +3364,125 @@
         });
         document.querySelectorAll("[data-txsub]").forEach((b) => b.addEventListener("click", () => { state.txSub = b.getAttribute("data-txsub"); render(); }));
         document.querySelectorAll("[data-ord-role]").forEach((b) => b.addEventListener("click", () => { state.orderRoleFilter = b.getAttribute("data-ord-role") || "all"; render(); }));
-        document.querySelectorAll("[data-open-chat]").forEach((b) => b.addEventListener("click", () => openChatSheet(b.getAttribute("data-open-chat"))));
+        document.querySelectorAll("[data-ord-chat]").forEach((b) => b.addEventListener("click", () => {
+          const ord = state.orders.find((x) => x.id === b.getAttribute("data-ord-chat"));
+          if (!ord) return;
+          const th = state.threads.find((t) => (ord.listingId && t.listingId === ord.listingId) || normTitle(t.listingTitle) === normTitle(ord.itemTitle));
+          if (th) openWhatsAppThread(th.id);
+          else { state.tab = "chat"; render(); }
+        }));
+        document.querySelectorAll("[data-open-chat]").forEach((b) => b.addEventListener("click", () => openWhatsAppThread(b.getAttribute("data-open-chat"))));
+        document.getElementById("wa-btn-new")?.addEventListener("click", () => { state.waNewChatOpen = !state.waNewChatOpen; render(); });
+        document.getElementById("wa-new-back")?.addEventListener("click", () => { state.waNewChatOpen = false; render(); });
+        document.querySelectorAll("[data-wa-start-item]").forEach((b) => b.addEventListener("click", () => {
+          const item = CATALOG.find((x) => x.id === b.getAttribute("data-wa-start-item"));
+          if (!item) return;
+          const existing = state.threads.find((t) => (t.listingId && t.listingId === item.id) || normTitle(t.listingTitle) === normTitle(item.title));
+          if (existing) { openWhatsAppThread(existing.id); return; }
+          const nowT = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          const greeting = `Halo kak ${item.seller.split(" ")[0]}, barang "${item.title}" masih tersedia?`;
+          const tempId = "neg-tmp-" + Date.now();
+          const nt = { id: tempId, listingId: item.id, buyerName: user.name, buyerCity: user.city, sellerName: item.seller, sellerCity: item.city, myRole: "buyer", listingTitle: item.title, listingPrice: item.price, netPrice: item.minOffer, listingImage: item.image, unread: false, unreadCount: 0, lastDateLabel: "Hari ini", offerAmount: item.price, offerState: "PENDING", messages: [{ id: "m-" + Date.now(), sender: "buyer", text: greeting, time: nowT }] };
+          state.threads.unshift(nt);
+          state.waNewChatOpen = false;
+          openWhatsAppThread(nt.id);
+          void SecondBridge.startConversation(item.id, greeting).then((realConv) => {
+            if (realConv && realConv.id && state.waSelectedId === tempId) {
+              state.waSelectedId = realConv.id;
+              render();
+            }
+          });
+          notify(`Obrolan baru dimulai dengan ${item.seller}`);
+        }));
+        const waSideSearch = document.getElementById("wa-sidebar-search");
+        if (waSideSearch) {
+          waSideSearch.addEventListener("input", (ev) => { state.waSearch = ev.target.value; render(); const el = document.getElementById("wa-sidebar-search"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+        }
+        document.getElementById("wa-sidebar-clear")?.addEventListener("click", () => { state.waSearch = ""; render(); });
+        document.querySelectorAll("[data-wa-filter]").forEach((b) => b.addEventListener("click", () => { state.waFilter = b.getAttribute("data-wa-filter"); render(); }));
+        document.querySelectorAll("[data-wa-select]").forEach((b) => b.addEventListener("click", () => openWhatsAppThread(b.getAttribute("data-wa-select"))));
+        document.getElementById("wa-mobile-back")?.addEventListener("click", () => { state.waSelectedId = null; render(); });
+        document.getElementById("wa-toggle-search")?.addEventListener("click", () => { state.waInChatSearchOpen = !state.waInChatSearchOpen; state.waInChatSearch = ""; render(); });
+        document.getElementById("wa-close-search")?.addEventListener("click", () => { state.waInChatSearchOpen = false; state.waInChatSearch = ""; render(); });
+        const waInSearch = document.getElementById("wa-inchat-search");
+        if (waInSearch) {
+          waInSearch.addEventListener("input", (ev) => { state.waInChatSearch = ev.target.value; render(); const el = document.getElementById("wa-inchat-search"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+        }
+        document.getElementById("wa-toggle-offer")?.addEventListener("click", () => { state.waShowOffer = !state.waShowOffer; render(); });
+        document.getElementById("wa-offer-icon")?.addEventListener("click", () => { state.waShowOffer = !state.waShowOffer; render(); });
+        document.getElementById("wa-toggle-info")?.addEventListener("click", () => { state.waShowInfo = !state.waShowInfo; render(); });
+        document.getElementById("wa-head-info")?.addEventListener("click", () => { state.waShowInfo = !state.waShowInfo; render(); });
+        document.getElementById("wa-close-info")?.addEventListener("click", () => { state.waShowInfo = false; render(); });
+        const sendWaMsg = (txt) => {
+          const clean = String(txt || "").trim();
+          const th = state.threads.find((x) => x.id === state.waSelectedId);
+          if (!clean || !th) return;
+          const cp = getChatCounterparty(th);
+          const nowT = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          th.messages.push({ id: "m-" + Date.now(), sender: cp.mySenderRole, text: clean, time: nowT });
+          th.lastDateLabel = "Hari ini";
+          th.unread = false;
+          state.threads = [th, ...state.threads.filter((x) => x.id !== th.id)];
+          void SecondBridge.postMessage(th.id, clean);
+          render();
+          requestAnimationFrame(() => { const box = document.getElementById("wa-msg-scroll"); if (box) box.scrollTop = box.scrollHeight; });
+        };
+        document.querySelectorAll("[data-wa-quick]").forEach((b) => b.addEventListener("click", () => sendWaMsg(b.getAttribute("data-wa-quick"))));
+        document.getElementById("wa-compose-form")?.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const inp = document.getElementById("wa-msg-input");
+          if (inp && inp.value.trim()) sendWaMsg(inp.value);
+        });
+        document.getElementById("wa-open-order")?.addEventListener("click", (ev) => {
+          const oid = ev.currentTarget.getAttribute("data-order-id");
+          state.tab = "transaksi"; state.txSub = "pesanan"; render();
+          if (oid) requestAnimationFrame(() => focusTarget("order-" + oid));
+        });
+        document.getElementById("wa-pay-deal-btn")?.addEventListener("click", (ev) => {
+          const th = state.threads.find((x) => x.id === state.waSelectedId);
+          if (!th) return;
+          const lid = th.listingId || (CATALOG.find((c) => normTitle(c.title) === normTitle(th.listingTitle)) || {}).id;
+          triggerBurst(ev.clientX, ev.clientY, "celebrate", "✓ Escrow Aktif");
+          if (lid) {
+            void SecondBridge.checkout({ listingIds: [lid], offerIds: String(th.id).startsWith("neg-") ? { [lid]: th.id } : undefined, fulfillment: "delivery", courier: "J&T", paymentMethod: "qris" });
+          }
+          markSoldAndPurge([{ id: lid, title: th.listingTitle }]);
+          state.tab = "transaksi"; state.txSub = "pesanan";
+          notify(`Checkout rekber ${rupiah(th.offerAmount)} diproses • Tersinkron ke Penjual`);
+          render();
+        });
+        document.getElementById("wa-edit-deal-btn")?.addEventListener("click", () => { state.waShowOffer = !state.waShowOffer; render(); });
+        document.getElementById("wa-propose-btn")?.addEventListener("click", () => {
+          const th = state.threads.find((x) => x.id === state.waSelectedId);
+          const rawVal = document.getElementById("wa-offer-input")?.value;
+          const amt = Math.max(0, Math.round(rawVal === "" || rawVal === undefined ? (th ? th.offerAmount : 0) : Number(rawVal) || 0));
+          if (!th) return;
+          const nowT = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          const msgTxt = `Boleh kita sepakati di ${rupiah(amt)} kak?`;
+          th.offerAmount = amt; th.offerState = "PENDING"; th.lastDateLabel = "Hari ini";
+          th.messages.push({ id: "prop-" + Date.now(), sender: getChatCounterparty(th).mySenderRole, text: msgTxt, time: nowT, offerAmount: amt, offerState: "PENDING" });
+          state.waShowOffer = false;
+          void SecondBridge.postMessage(th.id, msgTxt, amt, false);
+          notify(`Tawaran ${rupiah(amt)} dikirim`); render();
+        });
+        document.getElementById("wa-accept-btn")?.addEventListener("click", (ev) => {
+          const th = state.threads.find((x) => x.id === state.waSelectedId);
+          const rawVal = document.getElementById("wa-offer-input")?.value;
+          const amt = Math.max(0, Math.round(rawVal === "" || rawVal === undefined ? (th ? th.offerAmount : 0) : Number(rawVal) || 0));
+          if (!th) return;
+          triggerBurst(ev.clientX, ev.clientY, "celebrate", "Deal " + rupiah(amt));
+          th.offerAmount = amt; th.offerState = "ACCEPTED"; th.unread = false;
+          th.messages.push({ id: "sys-" + Date.now(), sender: "system", text: `Deal! Harga kesepakatan ${rupiah(amt)} disetujui sesuai obrolan (bebas tanpa patokan harga).`, time: "Baru saja" });
+          state.waShowOffer = false;
+          void SecondBridge.offerAction(th.id, "ACCEPT", amt);
+          notify(`Deal! Harga ${rupiah(amt)} disepakati`); render();
+        });
         document.querySelectorAll("[data-deal]").forEach((b) => b.addEventListener("click", (e) => {
           const th = state.threads.find((x) => x.id === b.getAttribute("data-deal"));
           if (!th) return;
           triggerBurst(e.clientX, e.clientY, "celebrate", "Deal " + rupiah(th.offerAmount));
           th.offerState = "ACCEPTED"; th.unread = false;
+          void SecondBridge.offerAction(th.id, "ACCEPT");
           notify(`Tawaran ${rupiah(th.offerAmount)} diterima`); render();
         }));
         document.querySelectorAll("[data-confirm-ord]").forEach((b) => b.addEventListener("click", (e) => {
@@ -2572,6 +3498,7 @@
             { id: "l-" + Date.now(), date: "Hari ini", title: `Escrow Diteruskan ke Penjual (${o.counterparty}) — ${o.itemTitle}`, amount: 0 }
           );
           markSoldAndPurge([{ title: o.itemTitle }]);
+          void SecondBridge.orderAction(o.id, "confirm");
           notify(`Pesanan selesai • Dana ${rupiah(net)} diteruskan ke penjual (${o.counterparty})`); render();
         }));
         document.querySelectorAll("[data-ship-ord]").forEach((b) => b.addEventListener("click", () => {
@@ -2581,6 +3508,7 @@
           o.awb = `${getCourierPrefix(o.courier)}-` + Math.floor(1000000 + Math.random() * 8999999);
           o.updatedAt = `Penjual mengirim via ${o.courier} • Resi ${o.awb}`;
           o.autoCompleteHint = "Kurir sedang mengantar paket menuju alamat pembeli";
+          void SecondBridge.orderAction(o.id, "ship");
           notify(`Penjual serahkan ke ${o.courier} • Resi ${o.awb} aktif`); render();
         }));
         document.querySelectorAll("[data-deliver-ord]").forEach((b) => b.addEventListener("click", () => {
@@ -2589,17 +3517,19 @@
           o.stage = "DELIVERED";
           o.updatedAt = `Paket ${o.awb || o.code} tiba di alamat pembeli`;
           o.autoCompleteHint = "Barang tiba di pembeli — klik Terima Barang untuk cairkan dana ke penjual";
+          void SecondBridge.orderAction(o.id, "deliver");
           notify(`"${o.itemTitle}" tiba di alamat pembeli • Siap konfirmasi Terima Barang`); render();
         }));
         document.getElementById("toko-sell-btn")?.addEventListener("click", openSellSheet);
         document.querySelectorAll("[data-act-list]").forEach((b) => b.addEventListener("click", () => {
           const l = state.listings.find((x) => x.id === b.getAttribute("data-act-list"));
-          if (l) { l.status = "ACTIVE"; notify("Iklan sekarang aktif"); render(); }
+          if (l) { l.status = "ACTIVE"; void SecondBridge.activateListing(l.id); notify("Iklan sekarang aktif"); render(); }
         }));
         document.querySelectorAll("[data-sold-list]").forEach((b) => b.addEventListener("click", () => {
           const l = state.listings.find((x) => x.id === b.getAttribute("data-sold-list"));
           if (l) { markSoldAndPurge([{ id: l.id, title: l.title }]); notify(`"${l.title}" terjual • postingan langsung dihapus`); render(); }
         }));
+        document.getElementById("btn-open-topup")?.addEventListener("click", openTopupSheet);
         document.getElementById("btn-open-wd")?.addEventListener("click", openWithdrawSheet);
         bindDompetChartEvents();
       }
@@ -2611,20 +3541,14 @@
         STORE_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
         window.location.reload();
       });
-      document.getElementById("pop-logout").addEventListener("click", () => { try { localStorage.removeItem("bekas_user_session"); } catch {} goPage("./login.html", "to-login"); });
-      document.getElementById("btn-search").addEventListener("click", () => { if (state.searchOpen) closeSpotlight(); else openSpotlight(); });
-      document.getElementById("btn-theme").addEventListener("click", (e) => {
-        const next = state.theme === "dark" ? "light" : "dark";
-        if (!prefersReducedMotion) {
-          const r = e.currentTarget.getBoundingClientRect();
-          const wx = Math.round(r.left + r.width * 0.5), wy = Math.round(r.top + r.height * 0.5);
-          const waveRoot = document.getElementById("theme-wave-root");
-          waveRoot.innerHTML = `<div style="--wx:${wx}px;--wy:${wy}px;position:absolute;inset:0;background:${next === "light" ? "radial-gradient(circle at var(--wx) var(--wy), rgba(234,232,228,0.95) 0%, rgba(255,215,195,0.4) 55%, transparent 100%)" : "radial-gradient(circle at var(--wx) var(--wy), rgba(17,19,23,0.95) 0%, rgba(217,67,43,0.2) 55%, transparent 100%)"};animation:themeRippleOut 720ms cubic-bezier(0.22,1,0.36,1) forwards;"></div>`;
-          setTimeout(() => { waveRoot.innerHTML = ""; }, 760);
-        }
-        state.theme = next;
-        render();
+      document.getElementById("pop-logout").addEventListener("click", () => {
+        SecondBridge.clearTokens();
+        STORE_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+        try { localStorage.removeItem("bekas_user_session"); } catch {}
+        goPage("./login.html", "to-login");
       });
+      document.getElementById("btn-search").addEventListener("click", () => { if (state.searchOpen) closeSpotlight(); else openSpotlight(); });
+      document.getElementById("btn-chat").addEventListener("click", () => { state.tab = "chat"; window.scrollTo({ top: 0 }); render(); });
       document.getElementById("btn-cart").addEventListener("click", openCartSheet);
       document.getElementById("btn-sell").addEventListener("click", openSellSheet);
       document.getElementById("btn-avatar").addEventListener("click", () => document.getElementById("profile-pop").classList.toggle("hidden"));
@@ -2641,6 +3565,8 @@
       window.addEventListener(STORE_SYNC_EVENT, onSharedStoreChange);
 
       render();
+      void SecondBridge.hydrate(true);
+      SecondBridge.startRealtime();
       if (dashboardTarget?.focusId) requestAnimationFrame(() => focusTarget(dashboardTarget.focusId));
       if (dashboardTarget?.threadId && state.threads.some((thread) => thread.id === dashboardTarget.threadId)) {
         requestAnimationFrame(() => openChatSheet(dashboardTarget.threadId));

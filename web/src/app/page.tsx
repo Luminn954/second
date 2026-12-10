@@ -43,6 +43,7 @@ import {
   DashboardTarget,
   INITIAL_BALANCE,
   LISTINGS_STORAGE_KEY,
+  REMOTE_CATALOG_KEY,
   SAVED_STORAGE_KEY,
   STORE_SYNC_EVENT,
   USER_SESSION_KEY,
@@ -58,6 +59,7 @@ import {
   connectBackendRealtimeSync,
   hydrateAllFromBackend,
   syncAddToCartToBackend,
+  syncRemoveCartToBackend,
 } from "@/lib/backendSync";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -126,6 +128,7 @@ export default function HomePage() {
       SOLD_STORAGE_KEY,
       CART_STORAGE_KEY,
       LISTINGS_STORAGE_KEY,
+      REMOTE_CATALOG_KEY,
       SAVED_STORAGE_KEY,
       BALANCE_STORAGE_KEY,
       USER_SESSION_KEY,
@@ -274,7 +277,7 @@ export default function HomePage() {
   }, [selectedListing, sellModalOpen, cartOpen]);
 
   const handleOpenLogin = useCallback(
-    (nextIntent?: "sell" | "dashboard" | "cart") => {
+    (nextIntent?: "sell" | "dashboard" | "cart" | "chat") => {
       setShutterPhase("closing");
       lenisRef.current?.stop();
       try {
@@ -518,9 +521,11 @@ export default function HomePage() {
         }
         onRemoveItem={(id) => {
           setCart((prev) => prev.filter((x) => x.id !== id));
+          void syncRemoveCartToBackend(id);
           showCartToast("Barang dihapus dari keranjang");
         }}
         onClearAll={() => {
+          cart.forEach((it) => void syncRemoveCartToBackend(it.id));
           setCart([]);
           showCartToast("Keranjang dikosongkan");
         }}

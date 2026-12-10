@@ -18,8 +18,9 @@ import TriCylinderSculpture from "@/components/TriCylinderSculpture";
 import PageTransitionOverlay, {
   ShutterPhase,
 } from "@/components/PageTransitionOverlay";
-import { SecondApiError, secondApi } from "@/lib/apiClient";
+import { SecondApiError, getApiOrigin, secondApi } from "@/lib/apiClient";
 import { hydrateAllFromBackend } from "@/lib/backendSync";
+import { clearUserAccountCache, setDashboardTarget } from "@/lib/appStore";
 
 type AuthTab = "login" | "register";
 type ViewState = "form" | "forgot" | "forgot_sent" | "success";
@@ -28,6 +29,9 @@ interface StoredDemoAccount {
   name: string;
   username: string;
   city: string;
+  email?: string;
+  phone?: string;
+  avatarUrl?: string;
 }
 
 const DEMO_ACCOUNT: StoredDemoAccount = {
@@ -38,7 +42,7 @@ const DEMO_ACCOUNT: StoredDemoAccount = {
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
 
 const TICKER_ITEMS = [
-  "ESCROW REKBER",
+  "PEMBAYARAN LANGSUNG",
   "PRE-MODERASI KURATOR",
   "CHAT NEGO 2-ARAH",
   "J&T & KURIR + PAJAK 10RB",
@@ -69,7 +73,7 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authReason, setAuthReason] = useState<
-    "sell" | "dashboard" | "cart" | null
+    "sell" | "dashboard" | "cart" | "chat" | null
   >(null);
   const [signedInUser, setSignedInUser] = useState<StoredDemoAccount | null>(
     null
@@ -79,11 +83,21 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
+      const restrictedNotice = window.sessionStorage.getItem("second_restricted_notice");
+      if (restrictedNotice) {
+        setErrorMsg(restrictedNotice);
+        window.sessionStorage.removeItem("second_restricted_notice");
+      }
       const params = new URLSearchParams(window.location.search);
       const fromUrl = params.get("next");
       const fromIntent = window.sessionStorage.getItem("bekas_post_login_intent");
       const intent = fromUrl || fromIntent;
-      if (intent === "sell" || intent === "dashboard" || intent === "cart") {
+      if (
+        intent === "sell" ||
+        intent === "dashboard" ||
+        intent === "cart" ||
+        intent === "chat"
+      ) {
         setAuthReason(intent);
       }
     } catch {
@@ -268,15 +282,19 @@ export default function LoginPage() {
         name: String(u.full_name || u.name || fullName.trim() || cleanUser),
         username: String(u.username || cleanUser),
         city: String(u.city || city || "Jakarta Selatan"),
+        email: String(u.email || "") || undefined,
+        phone: String(u.phone || "") || undefined,
+        avatarUrl: String(u.avatar_url || "") || undefined,
       };
+      clearUserAccountCache(true);
       completeSession(account);
-      void hydrateAllFromBackend();
+      await hydrateAllFromBackend();
     } catch (err) {
       if (err instanceof SecondApiError) {
         setErrorMsg(err.message);
       } else {
         setErrorMsg(
-          "Gagal terhubung ke server backend MySQL (http://127.0.0.1:8000). Pastikan backend sudah menyala."
+          `Gagal terhubung ke server backend MySQL (${getApiOrigin()}). Pastikan backend sudah menyala.`
         );
       }
     } finally {
@@ -462,7 +480,7 @@ export default function LoginPage() {
                 PORTAL PENGGUNA
               </span>
               <span className="px-2.5 py-0.5 rounded-full border border-white/[0.1] bg-white/[0.04] font-mono text-[9px] tracking-[0.12em] uppercase text-white/55">
-                C2C ESCROW
+                C2C MARKETPLACE
               </span>
             </div>
 
@@ -521,6 +539,27 @@ export default function LoginPage() {
                         type="button"
                         onClick={() => navigateWithTransition("/#katalog")}
                         className="w-full h-10 rounded-full bg-transparent border border-white/[0.08] hover:border-white/25 text-white/70 hover:text-white text-[12.5px] transition-colors cursor-pointer"
+                      >
+                        Jelajahi Katalog
+                      </button>
+                    </>
+                  ) : authReason === "chat" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDashboardTarget({ tab: "chat" });
+                          navigateWithTransition("/dashboard");
+                        }}
+                        className="btn-sheen w-full h-11 rounded-full bg-[#00a884] hover:bg-[#029676] text-white text-[13.5px] font-medium shadow-[0_12px_30px_rgba(0,168,132,0.34)] transition-all duration-300 inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                      >
+                        <span>Buka Riwayat Chat Sekarang</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigateWithTransition("/#katalog")}
+                        className="w-full h-10 rounded-full bg-white/[0.05] border border-white/[0.1] hover:border-white/30 text-white/85 hover:text-white text-[12.5px] transition-colors cursor-pointer"
                       >
                         Jelajahi Katalog
                       </button>
@@ -657,7 +696,9 @@ export default function LoginPage() {
                     <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                     <span>
                       {authReason === "dashboard"
-                        ? "Untuk membuka Dashboard, silakan "
+                        ? "Untuk membuka Dasbor, silakan "
+                        : authReason === "chat"
+                        ? "Untuk melihat riwayat chat & mengobrol, silakan "
                         : authReason === "cart"
                         ? "Untuk menambahkan barang & menggunakan Keranjang, silakan "
                         : "Untuk menjual barang & pasang iklan, silakan "}
@@ -930,7 +971,7 @@ export default function LoginPage() {
 
             {/* Card Footer Strip */}
             <div className="mt-6 pt-4 border-t border-white/[0.08] flex items-center justify-between font-mono text-[9px] tracking-[0.12em] uppercase text-white/35">
-              <span>SECOND® ESCROW</span>
+              <span>SECOND® MARKETPLACE</span>
               <span>PEMBELI &amp; PENJUAL</span>
             </div>
           </div>
@@ -944,7 +985,7 @@ export default function LoginPage() {
         }`}
       >
         <span>©SECOND® 2026 • PORTAL USER</span>
-        <span>REKENING BERSAMA • TERVERIFIKASI</span>
+        <span>PEMBAYARAN TERCATAT • TERHUBUNG</span>
       </footer>
     </main>
   );

@@ -52,6 +52,11 @@ class UserModerationRequest(BaseModel):
     reason: str = Field(..., min_length=5, max_length=1000)
 
 
+class SellerPermissionDecisionRequest(BaseModel):
+    decision: Literal["APPROVE", "REJECT", "REVOKE"]
+    reason: str | None = Field(default=None, max_length=1000)
+
+
 class PlatformSettingUpdateRequest(BaseModel):
     value: Any
     description: str | None = Field(default=None, max_length=255)

@@ -77,7 +77,7 @@ export default function KeyFactsSection() {
 
   const safeguards = [
     { name: "CHAT & NEGO", note: "HARGA SEPAKAT TERCATAT" },
-    { name: "REKENING BERSAMA", note: "DANA AMAN HINGGA BARANG TIBA" },
+    { name: "BAYAR LANGSUNG", note: "SALDO PENJUAL BERTAMBAH" },
     { name: "KURASI PETUGAS", note: "IKLAN & FOTO ASLI DIVERIFIKASI" },
     { name: "KURIR & COD", note: "LACAK PAKET ATAU KETEMUAN" },
     { name: "KOMPLAIN & RETUR", note: "PENANGANAN SENGKETA TERSTRUKTUR" },
@@ -137,7 +137,7 @@ export default function KeyFactsSection() {
           {/* Center Card with Signature Pure-White Circular Odometer */}
           <div className="relative min-h-[400px] sm:min-h-[440px] rounded-xl bg-[#dfddd9] border border-black/8 p-6 flex flex-col justify-between items-center text-center">
             <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#111214]/65">
-              02 · PEMBAYARAN AMAN
+              02 · PEMBAYARAN LANGSUNG
             </span>
 
             <div
@@ -145,16 +145,16 @@ export default function KeyFactsSection() {
               className="w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-white shadow-sm flex flex-col items-center justify-center will-change-transform"
             >
               <span className="font-display font-medium text-[34px] sm:text-[38px] tracking-[-0.04em] leading-none text-[#111214]">
-                REKBER
+                LANGSUNG
               </span>
               <span className="mt-1.5 font-mono text-[9px] tracking-[0.12em] uppercase text-[#111214]/50">
-                REKENING BERSAMA
+                KE SALDO PENJUAL
               </span>
             </div>
 
             <p className="text-[13px] leading-[1.5] text-[#111214]/70 max-w-[235px]">
-              Dana pembayaran ditahan aman hingga barang diterima lewat kurir
-              atau ketemuan, lalu diteruskan ke penjual.
+              Setelah pembayaran terkonfirmasi, nilai penjualan langsung masuk
+              ke saldo penjual. Status pengiriman tetap bisa dipantau di pesanan.
             </p>
           </div>
 

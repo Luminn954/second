@@ -564,8 +564,30 @@
         if (/[^A-Za-z0-9]/.test(pw)) s++;
         return s;
       }
-      function saveSession(u) {
+      function getApiOrigin() {
+        const host = window.location.hostname;
+        if (host && host !== "localhost" && host !== "127.0.0.1") {
+          const proto = window.location.protocol === "https:" ? "https:" : "http:";
+          return proto + "//" + host + ":8000";
+        }
+        return "http://127.0.0.1:8000";
+      }
+      function clearAccountCache() {
         try {
+          ["second_user_listings","second_threads","second_orders","second_ledger","second_saved_ids","second_cart_items"].forEach((k) => localStorage.setItem(k, "[]"));
+          localStorage.removeItem("second_sold_items");
+          localStorage.setItem("second_balance", "0");
+        } catch {}
+      }
+      function saveSession(u, tokens) {
+        try {
+          if (tokens && tokens.access_token) {
+            localStorage.setItem("second_api_tokens_v1", JSON.stringify({
+              access_token: tokens.access_token,
+              refresh_token: tokens.refresh_token || "",
+            }));
+          }
+          clearAccountCache();
           localStorage.setItem("bekas_user_session", JSON.stringify({
             ...u, identifier: "@" + u.username, role: "user", remember: state.remain, signedInAt: new Date().toISOString(),
           }));
@@ -747,27 +769,46 @@
             }
           });
 
-          document.getElementById("auth-form").addEventListener("submit", (e) => {
+          document.getElementById("auth-form").addEventListener("submit", async (e) => {
             e.preventDefault();
             state.err = "";
             const u = cleanUser(state.username.trim());
             if (u.length < 3) { state.err = "Username minimal 3 karakter (huruf, angka, titik, atau _)."; render(); return; }
-            if (state.password.length < 6) { state.err = "Kata sandi minimal 6 karakter."; render(); return; }
             if (state.tab === "register") {
+              if (state.password.length < 6) { state.err = "Kata sandi minimal 6 karakter."; render(); return; }
               if (state.name.trim().length < 2) { state.err = "Isi nama lengkap terlebih dahulu."; render(); return; }
               if (state.password !== state.confirm) { state.err = "Konfirmasi kata sandi tidak cocok."; render(); return; }
-              const acc = { name: state.name.trim(), username: u, city: state.city };
-              try {
-                const map = JSON.parse(localStorage.getItem("bekas_demo_accounts") || "{}");
-                map[u] = acc; localStorage.setItem("bekas_demo_accounts", JSON.stringify(map));
-              } catch {}
-              saveSession(acc);
-              return;
+            } else if (state.password.length < 3) {
+              state.err = "Masukkan kata sandi akun Anda."; render(); return;
             }
-            let saved = null;
-            try { const map = JSON.parse(localStorage.getItem("bekas_demo_accounts") || "{}"); if (map[u]) saved = map[u]; } catch {}
-            if (saved) saveSession(saved);
-            else { state.err = "Akun belum terdaftar. Pilih Daftar untuk membuat akun."; render(); }
+            const apiBase = getApiOrigin() + "/api/v1";
+            try {
+              const endpoint = state.tab === "register" ? "/auth/register" : "/auth/login";
+              const payload = state.tab === "register"
+                ? { username: u, full_name: state.name.trim(), password: state.password, city: state.city, device_label: "Web Standalone" }
+                : { identifier: u, password: state.password, device_label: "Web Standalone" };
+              const res = await fetch(apiBase + endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify(payload),
+              });
+              const json = await res.json().catch(() => null);
+              if (!res.ok || !json || json.success === false) {
+                state.err = (json && json.error && json.error.message) || "Username atau kata sandi tidak sesuai.";
+                render();
+                return;
+              }
+              const usr = (json.data && json.data.user) || {};
+              saveSession({
+                id: usr.id || "",
+                name: usr.full_name || usr.name || state.name.trim() || u,
+                username: usr.username || u,
+                city: usr.city || state.city || "Jakarta Selatan",
+              }, json.data);
+            } catch {
+              state.err = "Gagal terhubung ke server MySQL SECOND (" + getApiOrigin() + "). Pastikan backend menyala.";
+              render();
+            }
           });
         }
         if (window.lucide) window.lucide.createIcons();

@@ -24,6 +24,8 @@ from app.db.base import Base
 import app.db.models  # noqa: F401
 from app.db.session import build_engine, get_db
 from app.main import create_app
+from app.services.outbox_service import reset_events
+from app.services.settings_service import reset_settings_overrides
 from scripts.init_db import seed_database
 
 
@@ -67,6 +69,8 @@ def db_session(test_engine):
         seed_database(db)
 
     rate_limiter.reset()
+    reset_events()
+    reset_settings_overrides()
     session = TestingSessionLocal()
     try:
         yield session

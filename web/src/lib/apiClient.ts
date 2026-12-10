@@ -4,9 +4,37 @@
  * so Web User (Next.js) and future Mobile/Admin clients share one Single Source of Truth.
  */
 
+const CONFIGURED_API_URL =
+  (typeof process !== "undefined" &&
+    process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "")) ||
+  "";
+
+export function getApiOrigin(): string {
+  if (
+    CONFIGURED_API_URL &&
+    !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(CONFIGURED_API_URL)
+  ) {
+    return CONFIGURED_API_URL.replace(/\/api\/v1$/, "");
+  }
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      const proto = window.location.protocol === "https:" ? "https:" : "http:";
+      return `${proto}//${host}:8000`;
+    }
+  }
+  return (CONFIGURED_API_URL || "http://127.0.0.1:8000/api/v1").replace(
+    /\/api\/v1$/,
+    ""
+  );
+}
+
+export function getApiBaseUrl(): string {
+  return `${getApiOrigin()}/api/v1`;
+}
+
 export const API_BASE_URL =
-  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "")) ||
-  "http://127.0.0.1:8000/api/v1";
+  CONFIGURED_API_URL || "http://127.0.0.1:8000/api/v1";
 
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1$/, "");
 
@@ -114,7 +142,7 @@ async function rawRequest<T>(
     }
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -178,6 +206,7 @@ export const secondApi = {
         delivery_tax_fee: number;
         require_pre_moderation: boolean;
       };
+      banned_keywords?: string[];
       condition_grades: string[];
       fulfillment_methods: string[];
       payment_methods: string[];
@@ -243,6 +272,19 @@ export const secondApi = {
 
   me: () => rawRequest<Record<string, unknown>>("/auth/me", { auth: true }),
 
+  updateProfile: (payload: {
+    full_name: string;
+    city: string;
+    email?: string | null;
+    phone?: string | null;
+    avatar_url?: string;
+  }) =>
+    rawRequest<Record<string, unknown>>("/user/me", {
+      method: "PATCH",
+      auth: true,
+      body: payload,
+    }),
+
   // --- Public Catalog ---
   listCatalog: (params: Record<string, string | number | boolean | undefined> = {}) => {
     const qs = new URLSearchParams();
@@ -272,6 +314,18 @@ export const secondApi = {
     photos: Array<string | { url: string }>;
   }) => rawRequest<Record<string, unknown>>("/user/listings", { method: "POST", auth: true, body: payload }),
 
+  activateListingDev: (listingId: string) =>
+    rawRequest<Record<string, unknown>>(
+      `/user/listings/${encodeURIComponent(listingId)}/activate-dev`,
+      { method: "POST", auth: true }
+    ),
+
+  markListingSold: (listingId: string) =>
+    rawRequest<Record<string, unknown>>(
+      `/user/listings/${encodeURIComponent(listingId)}/sold`,
+      { method: "POST", auth: true }
+    ),
+
   toggleSaved: (listingId: string) =>
     rawRequest<Record<string, unknown>>(
       `/user/saved/${encodeURIComponent(listingId)}/toggle`,
@@ -282,6 +336,20 @@ export const secondApi = {
 
   listBankAccounts: () =>
     rawRequest<Array<Record<string, unknown>>>("/user/bank-accounts", { auth: true }),
+
+  getSellerPermission: () =>
+    rawRequest<Record<string, unknown>>("/user/seller-permission", { auth: true }),
+
+  requestSellerPermission: (payload: {
+    store_name?: string;
+    reason?: string;
+    city?: string;
+  }) =>
+    rawRequest<Record<string, unknown>>("/user/seller-permission", {
+      method: "POST",
+      auth: true,
+      body: payload,
+    }),
 
   uploadImage: async (
     file: File | Blob,
@@ -294,7 +362,7 @@ export const secondApi = {
     if (tokens?.access_token) {
       headers.Authorization = `Bearer ${tokens.access_token}`;
     }
-    const res = await fetch(`${API_BASE_URL}/user/uploads/image?purpose=${purpose}`, {
+    const res = await fetch(`${getApiBaseUrl()}/user/uploads/image?purpose=${purpose}`, {
       method: "POST",
       headers,
       body: form,
@@ -381,9 +449,21 @@ export const secondApi = {
       { method: "POST", auth: true, body: { note } }
     ),
 
+  payOrderDev: (orderId: string) =>
+    rawRequest<Record<string, unknown>>(
+      `/user/orders/${encodeURIComponent(orderId)}/pay-dev`,
+      { method: "POST", auth: true }
+    ),
+
   // --- Chat & Negotiations ---
   listConversations: () =>
     rawRequest<Array<Record<string, unknown>>>("/user/conversations", { auth: true }),
+
+  getConversation: (conversationId: string) =>
+    rawRequest<Record<string, unknown>>(
+      `/user/conversations/${encodeURIComponent(conversationId)}`,
+      { auth: true }
+    ),
 
   startConversation: (listing_id: string, message: string, offer_amount?: number) =>
     rawRequest<Record<string, unknown>>("/user/conversations", {
@@ -411,21 +491,35 @@ export const secondApi = {
     offerId: string,
     action: "ACCEPT" | "REJECT" | "COUNTER",
     counter_amount?: number,
-    message?: string
+    message?: string,
+    agreed_amount?: number
   ) =>
     rawRequest<Record<string, unknown>>(
       `/user/offers/${encodeURIComponent(offerId)}/action`,
       {
         method: "POST",
         auth: true,
-        body: { action, counter_amount, message },
+        body: { action, counter_amount, message, agreed_amount },
       }
     ),
 
-  // --- Wallet & Payouts ---
+  // --- Wallet, Top Up & Payouts ---
   wallet: () => rawRequest<Record<string, unknown>>("/user/wallet", { auth: true }),
 
-  requestPayout: (payload: { bank_account_id: string; amount: number }) =>
+  topupWallet: (payload: { amount: number; method?: string; note?: string }) =>
+    rawRequest<Record<string, unknown>>("/user/wallet/topup", {
+      method: "POST",
+      auth: true,
+      body: payload,
+    }),
+
+  requestPayout: (payload: {
+    bank_account_id?: string;
+    bank_name?: string;
+    account_number?: string;
+    account_holder_name?: string;
+    amount: number;
+  }) =>
     rawRequest<Record<string, unknown>>("/user/payouts", {
       method: "POST",
       auth: true,

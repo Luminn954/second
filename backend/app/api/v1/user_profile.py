@@ -12,10 +12,13 @@ from app.schemas.auth import (
     BankAccountCreateRequest,
     KycSubmitRequest,
     ProfileUpdateRequest,
+    SellerPermissionApplyRequest,
 )
 from app.services.auth_service import (
     add_user_address,
     add_user_bank_account,
+    request_seller_permission,
+    serialize_seller_permission,
     serialize_user,
     submit_user_kyc,
     update_user_profile,
@@ -94,6 +97,20 @@ def api_submit_kyc(
     db: Session = Depends(get_db),
 ):
     return ok(submit_user_kyc(db, user, req))
+
+
+@router.get("/seller-permission")
+def api_get_seller_permission(user: User = Depends(get_current_user)):
+    return ok(serialize_seller_permission(user))
+
+
+@router.post("/seller-permission", status_code=201)
+def api_request_seller_permission(
+    req: SellerPermissionApplyRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return ok(request_seller_permission(db, user, req))
 
 
 @router.post("/uploads/image", status_code=201)

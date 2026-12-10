@@ -65,7 +65,7 @@ export default function DashboardChart({ theme }: DashboardChartProps) {
               isDark ? "text-[#2dd4bf]" : "text-[#d9432b]"
             }`}
           >
-            PERFORMA TRANSAKSI ESCROW
+            PERFORMA TRANSAKSI
           </span>
           <div className="mt-1.5 flex items-baseline gap-3">
             <span className="font-display text-[26px] sm:text-[30px] font-semibold tracking-[-0.035em] tabular-nums">

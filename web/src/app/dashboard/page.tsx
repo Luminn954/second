@@ -14,16 +14,16 @@ import {
   Heart,
   LogOut,
   MapPin,
-  Moon,
+  MessageCircle,
   Plus,
   RotateCcw,
   Search,
   Send,
   Shield,
   ShoppingBag,
-  Sun,
   Trash2,
   Truck,
+  UserRound,
   X,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
@@ -34,6 +34,8 @@ import RollingNumber from "@/components/RollingNumber";
 import BurstCanvas, { BurstCanvasHandle } from "@/components/BurstCanvas";
 import EditorialPhotoFrame from "@/components/EditorialPhotoFrame";
 import MagneticButton from "@/components/MagneticButton";
+import WhatsAppChatHub from "@/components/WhatsAppChatHub";
+import UserProfileModal, { type EditableUserProfile } from "@/components/UserProfileModal";
 import SearchSpotlight, {
   matchesTokens,
   parseSmartQuery,
@@ -66,10 +68,12 @@ import {
   LEDGER_STORAGE_KEY,
   LISTINGS_STORAGE_KEY,
   ORDERS_STORAGE_KEY,
+  REMOTE_CATALOG_KEY,
   SAVED_STORAGE_KEY,
   STORE_SYNC_EVENT,
   THREADS_STORAGE_KEY,
   buildCombinedCatalog,
+  clearUserAccountCache,
   consumeDashboardTarget,
   emitStoreSync,
   processAndCompressPhotoFile,
@@ -78,8 +82,12 @@ import {
   readLedger,
   readListings,
   readOrders,
+  readPlatformMeta,
+  readUserSession,
   readSavedIds,
   readThreads,
+  PlatformMetaSnapshot,
+  SellerPermissionSnapshot,
   resetDemoStore,
   writeBalance,
   writeLedger,
@@ -88,14 +96,24 @@ import {
   writeSavedIds,
   writeThreads,
 } from "@/lib/appStore";
-import { secondApi } from "@/lib/apiClient";
+import { getApiOrigin, secondApi, writeApiTokens } from "@/lib/apiClient";
 import {
   connectBackendRealtimeSync,
   hydrateAllFromBackend,
+  syncActivateListingToBackend,
+  syncAddToCartToBackend,
   syncChatMessageToBackend,
   syncCheckoutToBackend,
+  syncMarkConversationReadToBackend,
+  syncMarkListingSoldToBackend,
+  syncNegoStartToBackend,
+  syncOfferActionToBackend,
   syncOrderActionToBackend,
   syncPayoutToBackend,
+  syncRemoveCartToBackend,
+  requestSellerPermissionToBackend,
+  syncToggleSavedToBackend,
+  syncTopupToBackend,
 } from "@/lib/backendSync";
 import {
   DEFAULT_SOLD_ENTRIES,
@@ -121,15 +139,27 @@ import {
   POSTING_FEE,
   SellerListingItem,
   TRANSACTION_FEE,
+  getChatCounterparty,
 } from "@/data/dashboard";
 
-type NavTab = "beranda" | "favorit" | "transaksi" | "toko" | "dompet";
+type NavTab = "beranda" | "favorit" | "chat" | "transaksi" | "toko" | "dompet";
 type TransaksiSub = "pesanan" | "nego";
 
 interface UserSession {
   name: string;
   username: string;
   city: string;
+  email?: string;
+  phone?: string;
+  avatarUrl?: string;
+  canSell?: boolean;
+  sellerPermission?: SellerPermissionSnapshot | null;
+}
+
+function resolveAvatarUrl(value?: string): string {
+  if (!value) return "";
+  if (/^(https?:|blob:|data:)/i.test(value)) return value;
+  return `${getApiOrigin()}${value.startsWith("/") ? "" : "/"}${value}`;
 }
 
 const TABS: { id: NavTab; label: string }[] = [
@@ -161,6 +191,7 @@ export default function DashboardPage() {
   const tabRefs = useRef<Record<NavTab, HTMLButtonElement | null>>({
     beranda: null,
     favorit: null,
+    chat: null,
     transaksi: null,
     toko: null,
     dompet: null,
@@ -168,13 +199,7 @@ export default function DashboardPage() {
   const catRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Core UI State
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [themeWave, setThemeWave] = useState<{
-    x: number;
-    y: number;
-    to: "dark" | "light";
-    id: number;
-  } | null>(null);
+  const theme: "dark" | "light" = "dark";
   const [activeTab, setActiveTab] = useState<NavTab>("beranda");
   const [transaksiSub, setTransaksiSub] = useState<TransaksiSub>("pesanan");
   const [orderRoleFilter, setOrderRoleFilter] = useState<"all" | "buyer" | "seller">("all");
@@ -189,6 +214,7 @@ export default function DashboardPage() {
   const [shutterPhase, setShutterPhase] = useState<ShutterPhase>("revealing");
   const [authChecked, setAuthChecked] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -210,7 +236,21 @@ export default function DashboardPage() {
   const [soldRegistry, setSoldRegistry] = useState<SoldRegistry>(() =>
     mergeSoldItems(EMPTY_SOLD_REGISTRY, DEFAULT_SOLD_ENTRIES)
   );
+  const [catalogRev, setCatalogRev] = useState(0);
+  const [platformMeta, setPlatformMeta] = useState<PlatformMetaSnapshot>(() =>
+    readPlatformMeta()
+  );
   const storeHydratedRef = useRef(false);
+
+  const liveCategories = useMemo(() => {
+    const names = platformMeta.categories.map((c) => c.name).filter(Boolean);
+    return names.length > 0 ? ["Semua", ...names] : [...CATEGORIES];
+  }, [platformMeta.categories]);
+
+  const livePostingFee = platformMeta.fees.posting_fee;
+  const liveTxFee = platformMeta.fees.transaction_fee;
+  const liveDeliveryTaxFee = platformMeta.fees.delivery_tax_fee;
+  const requirePreModeration = platformMeta.fees.require_pre_moderation;
   const selfSyncRef = useRef(false);
   const [cartPayment, setCartPayment] = useState<CartPaymentMethod>("qris");
 
@@ -237,6 +277,7 @@ export default function DashboardPage() {
   const [selectedItem, setSelectedItem] = useState<MarketplaceListing | null>(null);
   const [negoSlider, setNegoSlider] = useState<number>(0);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [waThreadId, setWaThreadId] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
   const [chatRole, setChatRole] = useState<"buyer" | "seller">("seller");
   const [chatPriceInput, setChatPriceInput] = useState("");
@@ -244,8 +285,10 @@ export default function DashboardPage() {
   const [dealCourier, setDealCourier] = useState<CartCourier>("J&T");
   const [dealMeetupPlace, setDealMeetupPlace] = useState("");
   const [sellOpen, setSellOpen] = useState(false);
+  const [sellSubmitting, setSellSubmitting] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [topupOpen, setTopupOpen] = useState(false);
 
   // Sell Form State
   const [sellTitle, setSellTitle] = useState("");
@@ -262,8 +305,15 @@ export default function DashboardPage() {
   const sellFileInputRef = useRef<HTMLInputElement | null>(null);
   const sellPhotoZoneRef = useRef<HTMLDivElement | null>(null);
 
-  // Withdraw Form State
-  const [withdrawAmt, setWithdrawAmt] = useState("2000000");
+  // Withdraw & Top Up Form State
+  const [withdrawAmt, setWithdrawAmt] = useState("100000");
+  const [withdrawBank, setWithdrawBank] = useState("BCA");
+  const [withdrawAccNum, setWithdrawAccNum] = useState("8821049921");
+  const [withdrawHolder, setWithdrawHolder] = useState("");
+  const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
+  const [topupAmt, setTopupAmt] = useState("500000");
+  const [topupMethod, setTopupMethod] = useState("QRIS");
+  const [topupSubmitting, setTopupSubmitting] = useState(false);
 
   // Sparkline & Analytics State
   const [chartRange, setChartRange] = useState<"7D" | "30D" | "90D">("7D");
@@ -289,6 +339,16 @@ export default function DashboardPage() {
             name: parsed.name || parsed.username,
             username: parsed.username || "member.second",
             city: parsed.city || "Jakarta Selatan",
+            email: parsed.email || undefined,
+            phone: parsed.phone || undefined,
+            avatarUrl: parsed.avatar_url || parsed.avatarUrl || undefined,
+            canSell:
+              typeof parsed.can_sell === "boolean"
+                ? parsed.can_sell
+                : typeof parsed.verified_kyc === "boolean"
+                  ? parsed.verified_kyc
+                  : true,
+            sellerPermission: parsed.seller_permission || null,
           };
         }
         return null;
@@ -315,7 +375,10 @@ export default function DashboardPage() {
 
     setUser(sessionUser);
     setAuthChecked(true);
-    void hydrateAllFromBackend();
+    void hydrateAllFromBackend().then(() => {
+      const refreshedUser = verifySession();
+      if (refreshedUser) setUser(refreshedUser);
+    });
     const stopWs = connectBackendRealtimeSync();
 
     try {
@@ -338,12 +401,19 @@ export default function DashboardPage() {
         kickToLogin();
       }
     };
+    const onRestricted = (e: Event) => {
+      const detail = (e as CustomEvent<{ message?: string }>).detail;
+      notify(detail?.message || "Akun Anda dibatasi oleh Pengelola SECOND.");
+      window.setTimeout(kickToLogin, 1200);
+    };
     window.addEventListener("storage", onStorage);
+    window.addEventListener("second-account-restricted", onRestricted);
     return () => {
       stopWs();
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("second-account-restricted", onRestricted);
     };
-  }, [router]);
+  }, [router, notify]);
 
   // Shutter unveil on portal entry
   useEffect(() => {
@@ -357,28 +427,14 @@ export default function DashboardPage() {
     if (!fromPortal) setShutterPhase("idle");
   }, []);
 
-  // Liquid radial theme wave expanding directly from the Sun/Moon toggle
-  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    const id = Date.now();
-    setThemeWave({
-      x: Math.round(r.left + r.width * 0.5),
-      y: Math.round(r.top + r.height * 0.5),
-      to: nextTheme,
-      id,
-    });
-    setTheme(nextTheme);
-    setTimeout(() => {
-      setThemeWave((curr) => (curr?.id === id ? null : curr));
-    }, 760);
-  };
-
   // Measure sliding indicator pill in floating top nav
   const updatePill = useCallback(() => {
     const btn = tabRefs.current[activeTab];
     const nav = navRef.current;
-    if (!btn || !nav) return;
+    if (!btn || !nav) {
+      setPillStyle((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
     setPillStyle({
       left: btn.offsetLeft,
       width: btn.offsetWidth,
@@ -428,7 +484,7 @@ export default function DashboardPage() {
 
   // Escape closes any open sheet/menu + lock native scroll while sheet open
   const anySheet = Boolean(
-    searchOpen || selectedItem || activeThreadId || sellOpen || cartOpen || withdrawOpen
+    searchOpen || selectedItem || activeThreadId || sellOpen || cartOpen || withdrawOpen || topupOpen
   );
 
   useEffect(() => {
@@ -442,6 +498,7 @@ export default function DashboardPage() {
         setSellOpen(false);
         setCartOpen(false);
         setWithdrawOpen(false);
+        setTopupOpen(false);
         setProfileMenuOpen(false);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -494,6 +551,8 @@ export default function DashboardPage() {
 
   const handleLogout = () => {
     void secondApi.logout();
+    writeApiTokens(null);
+    clearUserAccountCache(false);
     try {
       window.localStorage.removeItem("bekas_user_session");
     } catch {
@@ -503,16 +562,15 @@ export default function DashboardPage() {
   };
 
   // Derived data (automatically merges active seller ads & hides any sold posting everywhere)
-  const allCatalog = useMemo(
-    () =>
-      buildCombinedCatalog(
-        listings,
-        [...FEATURED_LISTINGS, ...CURATED_MOTION_ITEMS],
-        soldRegistry,
-        user.name
-      ),
-    [listings, soldRegistry, user.name]
-  );
+  const allCatalog = useMemo(() => {
+    void catalogRev;
+    return buildCombinedCatalog(
+      listings,
+      [...FEATURED_LISTINGS, ...CURATED_MOTION_ITEMS],
+      soldRegistry,
+      user.name
+    );
+  }, [listings, soldRegistry, user.name, catalogRev]);
 
   const activeListings = useMemo(
     () =>
@@ -545,10 +603,10 @@ export default function DashboardPage() {
     return { totalPrice, potentialSave: Math.max(0, totalPrice - totalMin) };
   }, [savedItems]);
 
-  const escrowHeld = useMemo(
+  const legacyHeld = useMemo(
     () =>
       orders
-        .filter((o) => o.escrowStatus !== "RELEASED")
+        .filter((o) => o.settlementMode !== "DIRECT" && o.escrowStatus !== "RELEASED")
         .reduce((sum, o) => sum + o.amount, 0),
     [orders]
   );
@@ -570,14 +628,14 @@ export default function DashboardPage() {
         return (
           (p === "buyer" && o.stage === "DELIVERED") ||
           (p === "seller" &&
-            (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED"))
+            (o.stage === "PAID" || o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED"))
         );
       }) ||
       orders.find((o) => {
         const p = resolveOrderPerspective(o, user.username);
         return (
           (p === "buyer" &&
-            (o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED")) ||
+            (o.stage === "PAID" || o.stage === "PAID_IN_ESCROW" || o.stage === "SHIPPED")) ||
           (p === "seller" && o.stage === "DELIVERED")
         );
       }) ||
@@ -631,17 +689,33 @@ export default function DashboardPage() {
       }
       return exists ? prev.filter((x) => x !== id) : [...prev, id];
     });
+    void syncToggleSavedToBackend(id);
   };
 
   const syncAllFromStore = useCallback(() => {
+    const storedUser = readUserSession();
+    if (storedUser) {
+      setUser({
+        name: storedUser.name,
+        username: storedUser.username,
+        city: storedUser.city,
+        email: storedUser.email,
+        phone: storedUser.phone,
+        avatarUrl: storedUser.avatarUrl,
+        canSell: storedUser.canSell,
+        sellerPermission: storedUser.sellerPermission,
+      });
+    }
     const sold = readSoldRegistry();
     setSoldRegistry(sold);
+    setCatalogRev((r) => r + 1);
     setListings(readListings().filter((x) => x.status !== "SOLD" && !isItemSold(sold, x)));
     setThreads(readThreads());
     setOrders(readOrders());
     setLedger(readLedger());
     setBalance(readBalance());
     setSavedIds(readSavedIds());
+    setPlatformMeta(readPlatformMeta());
     setCart(readStoredCart().filter((x) => !isItemSold(sold, x)));
   }, []);
 
@@ -655,9 +729,8 @@ export default function DashboardPage() {
       if (target.tab) setActiveTab(target.tab);
       if (target.txSub) setTransaksiSub(target.txSub);
       if (target.threadId) {
-        setActiveTab("transaksi");
-        setTransaksiSub("nego");
-        setActiveThreadId(target.threadId);
+        setActiveTab("chat");
+        setWaThreadId(target.threadId);
       }
       if (target.focusId) {
         focusTarget(target.focusId);
@@ -668,6 +741,7 @@ export default function DashboardPage() {
       SOLD_STORAGE_KEY,
       CART_STORAGE_KEY,
       LISTINGS_STORAGE_KEY,
+      REMOTE_CATALOG_KEY,
       THREADS_STORAGE_KEY,
       ORDERS_STORAGE_KEY,
       LEDGER_STORAGE_KEY,
@@ -766,85 +840,223 @@ export default function DashboardPage() {
   };
 
   const handleSendOffer = (item: MarketplaceListing, offer: number) => {
-    const cleanOffer = Math.max(10000, Math.round(offer));
+    if (item.sellerUsername && item.sellerUsername.toLowerCase() === user.username.toLowerCase()) {
+      notify("Ini barang milik tokomu sendiri — tidak bisa menawar barang sendiri");
+      return;
+    }
+    const cleanOffer = Math.max(0, Math.round(offer || 0));
     const nowTime = new Date().toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const outsideNet = cleanOffer < item.minOffer;
-    const sellerAutoReply = outsideNet
-      ? {
-          id: `m-net-${Date.now() + 1}`,
-          sender: "seller" as const,
-          text: `Halo kak, harga net / pas barang ini di ${formatRupiah(item.minOffer)}. Kalau masih mau nego di luar harga net, yuk kita obrolin & tentukan harga bareng lewat chat ini ya!`,
-          time: nowTime,
-          offerAmount: item.minOffer,
-          isNetPrice: true,
-        }
-      : null;
-
-    const existing = threads.find((t) => t.listingTitle === item.title);
+    const offerText = `Halo, boleh nego di ${formatRupiah(cleanOffer)}?`;
+    const existing = threads.find(
+      (t) => (t.listingId && t.listingId === item.id) || t.listingTitle === item.title
+    );
+    let tempId = existing?.id || `neg-tmp-${Date.now()}`;
     if (existing) {
       setThreads((prev) =>
         prev.map((t) =>
           t.id === existing.id
             ? {
                 ...t,
+                listingId: item.id,
+                sellerName: item.seller || t.sellerName,
+                sellerCity: item.city || t.sellerCity,
+                myRole: "buyer",
+                unread: false,
+                unreadCount: 0,
+                lastDateLabel: "Hari ini",
                 netPrice: item.minOffer,
                 offerAmount: cleanOffer,
-                offerState: outsideNet ? "COUNTERED" : "PENDING",
+                offerState: "PENDING",
+                lastOfferByMe: true,
                 messages: [
                   ...t.messages,
                   {
                     id: `m-${Date.now()}`,
                     sender: "buyer",
-                    text: `Halo, saya ajukan nego di ${formatRupiah(cleanOffer)} ya.`,
+                    text: offerText,
                     time: nowTime,
                     offerAmount: cleanOffer,
                     offerState: "PENDING",
                   },
-                  ...(sellerAutoReply ? [sellerAutoReply] : []),
                 ],
               }
             : t
         )
       );
-      setActiveThreadId(existing.id);
+      setWaThreadId(existing.id);
+      setActiveTab("chat");
     } else {
       const nt: NegotiationThread = {
-        id: `neg-${Date.now()}`,
-        buyerName: item.seller,
-        buyerCity: item.city,
+        id: tempId,
+        listingId: item.id,
+        buyerName: user.name,
+        buyerCity: user.city,
+        sellerName: item.seller,
+        sellerCity: item.city,
+        myRole: "buyer",
         listingTitle: item.title,
         listingPrice: item.price,
         netPrice: item.minOffer,
         listingImage: item.image,
         unread: false,
+        unreadCount: 0,
+        lastDateLabel: "Hari ini",
         offerAmount: cleanOffer,
-        offerState: outsideNet ? "COUNTERED" : "PENDING",
+        offerState: "PENDING",
+        lastOfferByMe: true,
         messages: [
           {
             id: `m-${Date.now()}`,
             sender: "buyer",
-            text: `Halo, boleh nego di ${formatRupiah(cleanOffer)}?`,
+            text: offerText,
             time: nowTime,
             offerAmount: cleanOffer,
             offerState: "PENDING",
           },
-          ...(sellerAutoReply ? [sellerAutoReply] : []),
         ],
       };
       setThreads((prev) => [nt, ...prev]);
-      setActiveThreadId(nt.id);
+      setWaThreadId(nt.id);
+      setActiveTab("chat");
     }
+    void syncNegoStartToBackend({
+      listingId: item.id,
+      message: offerText,
+      offerAmount: cleanOffer,
+    }).then((realConv) => {
+      if (realConv?.id) {
+        setWaThreadId((curr) => (curr === tempId ? realConv.id : curr));
+      }
+    });
     setChatRole("buyer");
-    setChatPriceInput(String(outsideNet ? item.minOffer : cleanOffer));
+    setChatPriceInput(String(cleanOffer));
     setSelectedItem(null);
-    notify(
-      outsideNet
-        ? `Tawaran di bawah net • lanjut chat tentukan harga`
-        : `Tawaran ${formatRupiah(cleanOffer)} terkirim`
+    notify(`Tawaran ${formatRupiah(cleanOffer)} terkirim ke ${item.seller}`);
+  };
+
+  const openThreadInWhatsApp = (threadId: string) => {
+    setWaThreadId(threadId);
+    setActiveThreadId(null);
+    setActiveTab("chat");
+    handleMarkThreadRead(threadId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleMarkThreadRead = (threadId: string) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === threadId && (t.unread || (t.unreadCount || 0) > 0)
+          ? { ...t, unread: false, unreadCount: 0 }
+          : t
+      )
     );
+    void syncMarkConversationReadToBackend(threadId);
+  };
+
+  const handleSendWhatsAppMessage = (
+    threadId: string,
+    text: string,
+    senderRole: "buyer" | "seller"
+  ) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const nowTime = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    setThreads((prev) => {
+      const target = prev.find((t) => t.id === threadId);
+      if (!target) return prev;
+      const updated: NegotiationThread = {
+        ...target,
+        unread: false,
+        unreadCount: 0,
+        lastDateLabel: "Hari ini",
+        messages: [
+          ...target.messages,
+          { id: `m-${Date.now()}`, sender: senderRole, text: clean, time: nowTime },
+        ],
+      };
+      return [updated, ...prev.filter((t) => t.id !== threadId)];
+    });
+    void syncChatMessageToBackend(threadId, clean);
+  };
+
+  const handleStartNewWhatsAppChat = (item: MarketplaceListing) => {
+    if (item.sellerUsername && item.sellerUsername.toLowerCase() === user.username.toLowerCase()) {
+      notify("Ini barang milik tokomu sendiri");
+      return;
+    }
+    const existing = threads.find(
+      (t) =>
+        (t.listingId && t.listingId === item.id) ||
+        t.listingTitle.toLowerCase() === item.title.toLowerCase()
+    );
+    if (existing) {
+      openThreadInWhatsApp(existing.id);
+      return;
+    }
+    const nowTime = new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const greetingMsg = `Halo kak ${item.seller.split(" ")[0]}, barang "${item.title}" masih tersedia?`;
+    const tempId = `neg-tmp-${Date.now()}`;
+    const nt: NegotiationThread = {
+      id: tempId,
+      listingId: item.id,
+      buyerName: user.name,
+      buyerCity: user.city,
+      sellerName: item.seller,
+      sellerCity: item.city,
+      myRole: "buyer",
+      listingTitle: item.title,
+      listingPrice: item.price,
+      netPrice: item.minOffer,
+      listingImage: item.image,
+      unread: false,
+      unreadCount: 0,
+      lastDateLabel: "Hari ini",
+      offerAmount: item.price,
+      offerState: "PENDING",
+      messages: [
+        {
+          id: `m-${Date.now()}`,
+          sender: "buyer",
+          text: greetingMsg,
+          time: nowTime,
+        },
+      ],
+    };
+    setThreads((prev) => [nt, ...prev]);
+    setWaThreadId(nt.id);
+    setActiveTab("chat");
+    void syncNegoStartToBackend({
+      listingId: item.id,
+      message: greetingMsg,
+    }).then((realConv) => {
+      if (realConv?.id) {
+        setWaThreadId((curr) => (curr === tempId ? realConv.id : curr));
+      }
+    });
+    notify(`Obrolan baru dimulai dengan ${item.seller}`);
+  };
+
+  const handleOpenOrderChat = (ord: DashboardOrder) => {
+    const matched = threads.find(
+      (t) =>
+        (ord.listingId && t.listingId && t.listingId === ord.listingId) ||
+        t.listingTitle.trim().toLowerCase() === ord.itemTitle.trim().toLowerCase()
+    );
+    if (matched) {
+      openThreadInWhatsApp(matched.id);
+      return;
+    }
+    setActiveTab("chat");
+    notify(`Membuka ruang Chat untuk pesanan ${ord.code}`);
   };
 
   const handleAddToCart = (
@@ -867,7 +1079,12 @@ export default function DashboardPage() {
       return;
     }
 
+    if (item.sellerUsername && item.sellerUsername.toLowerCase() === user.username.toLowerCase()) {
+      notify("Tidak dapat memasukkan barang milik sendiri ke keranjang");
+      return;
+    }
     setCart((prev) => [...prev, toCartEntry(item)]);
+    void syncAddToCartToBackend(item.id);
     if (options?.closeDetail !== false) setSelectedItem(null);
     if (e && cartBtnRef.current) {
       const r = cartBtnRef.current.getBoundingClientRect();
@@ -952,11 +1169,11 @@ export default function DashboardPage() {
         e.clientX,
         e.clientY,
         "celebrate",
-        isMeetup ? "✓ Deal Ketemuan" : "✓ Escrow Aktif"
+        isMeetup ? "✓ Deal Ketemuan" : "✓ Pembayaran Berhasil"
       );
     }
     const nowTs = Date.now();
-    const deliveryTaxEach = isMeetup ? 0 : DELIVERY_TAX_FEE;
+    const deliveryTaxEach = isMeetup ? 0 : liveDeliveryTaxFee;
     const newOrders: DashboardOrder[] = selectedCartItems.map((item, idx) => ({
       id: `ord-${nowTs}-${idx}`,
       code: `SCD-${Math.floor(8900 + Math.random() * 999)}`,
@@ -971,7 +1188,7 @@ export default function DashboardPage() {
       amount: item.price,
       shippingFee: isMeetup ? 0 : COURIER_FEES[dealCourier],
       taxFee: deliveryTaxEach,
-      platformFee: TRANSACTION_FEE,
+      platformFee: liveTxFee,
       fulfillmentMethod: dealMethod,
       meetupLocation: isMeetup ? place : undefined,
       courier: isMeetup ? "Ketemuan (COD)" : dealCourier,
@@ -980,26 +1197,27 @@ export default function DashboardPage() {
         : item.note?.trim()
         ? `Catatan: ${item.note.trim()}`
         : "Menunggu pickup",
-      stage: isMeetup ? "DELIVERED" : "PAID_IN_ESCROW",
-      escrowStatus: "HELD",
+      stage: isMeetup ? "DELIVERED" : "PAID",
+      escrowStatus: "NOT_USED",
+      settlementMode: "DIRECT",
       updatedAt: isMeetup
         ? `Jadwal ketemuan · ${place} (${payLabel})`
         : `Dibayar via ${payLabel} (${dealCourier})`,
       autoCompleteHint: isMeetup
-        ? `Cek barang saat ketemuan • Pajak Rp 0 • Potongan ${formatRupiah(TRANSACTION_FEE)}`
-        : `Dana aman di escrow • Pajak pengiriman ${formatRupiah(deliveryTaxEach)} + Potongan ${formatRupiah(TRANSACTION_FEE)}`,
+        ? `Cek barang saat ketemuan • Pajak Rp 0 • Potongan ${formatRupiah(liveTxFee)}`
+        : `Saldo penjual sudah bertambah • Pajak pengiriman ${formatRupiah(deliveryTaxEach)} + Potongan ${formatRupiah(liveTxFee)}`,
     }));
 
     const newLedgerEntries: LedgerEntry[] = newOrders.map((ord) => ({
       id: `lg-cart-${ord.id}`,
       date: "Hari ini",
       title: isMeetup
-        ? `Escrow Keranjang (${payLabel} · Ketemuan) — ${ord.itemTitle}`
-        : `Escrow Keranjang (${payLabel} · ${dealCourier} + Pajak ${formatRupiah(deliveryTaxEach)}) — ${ord.itemTitle}`,
+        ? `Pembayaran Keranjang (${payLabel} · Ketemuan) — ${ord.itemTitle}`
+        : `Pembayaran Keranjang (${payLabel} · ${dealCourier} + Pajak ${formatRupiah(deliveryTaxEach)}) — ${ord.itemTitle}`,
       orderCode: ord.code,
-      type: "ESCROW_HOLD",
+      type: "ORDER_PAYMENT",
       amount: -(ord.amount + ord.shippingFee + (ord.taxFee ?? 0) + ord.platformFee),
-      status: "HELD",
+      status: "SETTLED",
     }));
 
     const nextOrders = [...newOrders, ...orders];
@@ -1040,10 +1258,37 @@ export default function DashboardPage() {
     );
   };
 
-  const handleCheckoutDeal = (thread: NegotiationThread, e?: React.MouseEvent) => {
-    const isMeetup = dealMethod === "meetup";
+  const handleCheckoutDeal = (
+    thread: NegotiationThread,
+    e?: React.MouseEvent,
+    override?: {
+      method: FulfillmentMethod;
+      courier: CartCourier;
+      meetupPlace: string;
+      paymentMethod?: CartPaymentMethod;
+    }
+  ) => {
+    const chosenMethod = override?.method ?? dealMethod;
+    const chosenCourier = override?.courier ?? dealCourier;
+    const chosenPlace = override?.meetupPlace ?? dealMeetupPlace;
+    const chosenPayment: CartPaymentMethod = override?.paymentMethod ?? "qris";
+    const counterparty = getChatCounterparty(thread, user.name);
+    const isMeetup = chosenMethod === "meetup";
     const place =
-      dealMeetupPlace.trim() || `Area ${thread.buyerCity || user.city} · Hari ini 19:00`;
+      chosenPlace.trim() || `Area ${counterparty.city || user.city} · Hari ini 19:00`;
+    const dealTotals = calculateFulfillmentTotals(
+      chosenMethod,
+      chosenCourier,
+      1,
+      thread.offerAmount
+    );
+    if (chosenPayment === "saldo" && balance < dealTotals.grandTotal) {
+      notify(
+        `Saldo dompet (${formatRupiah(balance)}) kurang untuk total ${formatRupiah(dealTotals.grandTotal)} — silakan Top Up dulu atau pilih QRIS/VA`
+      );
+      setTopupOpen(true);
+      return;
+    }
     if (e) {
       burstRef.current?.burst(
         e.clientX,
@@ -1053,12 +1298,6 @@ export default function DashboardPage() {
       );
     }
     const code = `SCD-${Math.floor(8900 + Math.random() * 999)}`;
-    const dealTotals = calculateFulfillmentTotals(
-      dealMethod,
-      dealCourier,
-      1,
-      thread.offerAmount
-    );
     const shipCost = dealTotals.shippingEach;
     const taxCost = dealTotals.taxEach;
     const newOrder: DashboardOrder = {
@@ -1069,35 +1308,36 @@ export default function DashboardPage() {
       buyerName: user.name,
       itemTitle: thread.listingTitle,
       itemImage: thread.listingImage,
-      counterparty: thread.buyerName,
-      city: thread.buyerCity,
+      counterparty: counterparty.name,
+      city: counterparty.city,
       amount: thread.offerAmount,
       shippingFee: shipCost,
       taxFee: taxCost,
-      platformFee: TRANSACTION_FEE,
-      fulfillmentMethod: dealMethod,
+      platformFee: liveTxFee,
+      fulfillmentMethod: chosenMethod,
       meetupLocation: isMeetup ? place : undefined,
-      courier: isMeetup ? "Ketemuan (COD)" : dealCourier,
+      courier: isMeetup ? "Ketemuan (COD)" : chosenCourier,
       awb: isMeetup ? place : "Menunggu pickup",
-      stage: isMeetup ? "DELIVERED" : "PAID_IN_ESCROW",
-      escrowStatus: "HELD",
+      stage: isMeetup ? "DELIVERED" : "PAID",
+      escrowStatus: "NOT_USED",
+      settlementMode: "DIRECT",
       updatedAt: isMeetup
         ? `Ketemuan COD · ${place}`
-        : `Baru dibayar (${dealCourier})`,
+        : `Baru dibayar (${chosenCourier})`,
       autoCompleteHint: isMeetup
-        ? `Konfirmasi saat ketemuan • Pajak Rp 0 • Potongan ${formatRupiah(TRANSACTION_FEE)}`
-        : `Harga deal ${formatRupiah(thread.offerAmount)} • Pajak pengiriman ${formatRupiah(taxCost)} + Potongan ${formatRupiah(TRANSACTION_FEE)}`,
+        ? `Konfirmasi saat ketemuan • Pajak Rp 0 • Potongan ${formatRupiah(liveTxFee)}`
+        : `Harga deal ${formatRupiah(thread.offerAmount)} • Pajak pengiriman ${formatRupiah(taxCost)} + Potongan ${formatRupiah(liveTxFee)}`,
     };
     const dealLedger: LedgerEntry = {
       id: `lg-deal-${Date.now()}`,
       date: "Hari ini",
       title: isMeetup
-        ? `Escrow Deal Nego (Ketemuan) — ${thread.listingTitle}`
-        : `Escrow Deal Nego (${dealCourier} · Pajak ${formatRupiah(taxCost)}) — ${thread.listingTitle}`,
+        ? `Pembayaran Deal Nego (Ketemuan) — ${thread.listingTitle}`
+        : `Pembayaran Deal Nego (${chosenCourier} · Pajak ${formatRupiah(taxCost)}) — ${thread.listingTitle}`,
       orderCode: code,
-      type: "ESCROW_HOLD",
+      type: "ORDER_PAYMENT",
       amount: -dealTotals.grandTotal,
-      status: "HELD",
+      status: "SETTLED",
     };
     const nextThreads = threads.map((t) =>
       t.id === thread.id
@@ -1110,8 +1350,8 @@ export default function DashboardPage() {
                 id: `sys-method-${Date.now()}`,
                 sender: "system" as const,
                 text: isMeetup
-                  ? `Metode deal: Ketemuan (COD) di ${place} • Ongkir Rp 0 • Pajak Rp 0 • Potongan ${formatRupiah(TRANSACTION_FEE)}`
-                  : `Metode deal: Delivery (${dealCourier}) • Ongkir ${formatRupiah(shipCost)} + Pajak pengiriman ${formatRupiah(taxCost)} + Potongan ${formatRupiah(TRANSACTION_FEE)}`,
+                  ? `Metode deal: Ketemuan (COD) di ${place} • Ongkir Rp 0 • Pajak Rp 0 • Potongan ${formatRupiah(liveTxFee)}`
+                  : `Metode deal: Delivery (${chosenCourier}) • Ongkir ${formatRupiah(shipCost)} + Pajak pengiriman ${formatRupiah(taxCost)} + Potongan ${formatRupiah(liveTxFee)}`,
                 time: "Baru saja",
               },
             ],
@@ -1127,14 +1367,39 @@ export default function DashboardPage() {
     setThreads(nextThreads);
     setOrders(nextOrders);
     setLedger(nextLedger);
-    markItemsSoldAndPurge([{ title: thread.listingTitle }]);
+    const resolvedListingId =
+      thread.listingId ||
+      allCatalog.find(
+        (x) => x.title.trim().toLowerCase() === thread.listingTitle.trim().toLowerCase()
+      )?.id;
+    if (chosenPayment === "saldo") {
+      const nextBal = Math.max(0, balance - dealTotals.grandTotal);
+      writeBalance(nextBal);
+      setBalance(nextBal);
+      setBalanceFlashKey((k) => k + 1);
+    }
+    if (resolvedListingId) {
+      void syncCheckoutToBackend({
+        listingIds: [resolvedListingId],
+        offerIds:
+          thread.id.startsWith("neg-") && !thread.id.startsWith("neg-tmp-")
+            ? { [resolvedListingId]: thread.id }
+            : undefined,
+        fulfillment: chosenMethod,
+        courier: chosenCourier,
+        meetupPlace: isMeetup ? place : undefined,
+        paymentMethod: chosenPayment,
+      });
+    }
+    markItemsSoldAndPurge([{ id: resolvedListingId, title: thread.listingTitle }]);
     setActiveThreadId(null);
+    setWaThreadId(null);
     setActiveTab("transaksi");
     setTransaksiSub("pesanan");
     notify(
       isMeetup
         ? `Deal Ketemuan ${formatRupiah(thread.offerAmount)} · Postingan terjual otomatis dihapus`
-        : `Deal Delivery (${dealCourier}) ${formatRupiah(thread.offerAmount)} • Postingan terjual otomatis dihapus`
+        : `Deal Delivery (${chosenCourier}) ${formatRupiah(thread.offerAmount)} • Postingan terjual otomatis dihapus`
     );
   };
 
@@ -1143,7 +1408,8 @@ export default function DashboardPage() {
     if (!target) return;
     const perspective = resolveOrderPerspective(target, user.username);
     if (perspective !== "buyer" || target.stage !== "DELIVERED") return;
-    const fee = target.platformFee || TRANSACTION_FEE;
+    const isLegacyOrder = target.settlementMode !== "DIRECT";
+    const fee = target.platformFee || liveTxFee;
     const net = target.amount - fee;
     if (e) {
       burstRef.current?.burst(
@@ -1159,24 +1425,26 @@ export default function DashboardPage() {
         ? {
             ...o,
             stage: "COMPLETED" as const,
-            escrowStatus: "RELEASED" as const,
-            updatedAt: "Barang diterima pembeli • Escrow cair ke penjual",
-            autoCompleteHint: `Dana bersih ${formatRupiah(net)} diteruskan ke saldo penjual (${target.counterparty})`,
+            escrowStatus: isLegacyOrder ? "RELEASED" as const : "NOT_USED" as const,
+            updatedAt: "Barang diterima pembeli",
+            autoCompleteHint: isLegacyOrder
+              ? `Dana order lama ${formatRupiah(net)} diteruskan ke saldo penjual (${target.counterparty})`
+              : `Saldo penjual sudah diterima saat pembayaran (${target.counterparty})`,
           }
         : o
     );
-    const nextLedger: LedgerEntry[] = [
+    const nextLedger: LedgerEntry[] = isLegacyOrder ? [
       {
         id: `lg-${ts}`,
         date: "Hari ini",
-        title: `Escrow Diteruskan ke Penjual (${target.counterparty}) — ${target.itemTitle}`,
+        title: `Penyelesaian Order Lama (${target.counterparty}) — ${target.itemTitle}`,
         orderCode: target.code,
         type: "ESCROW_RELEASE",
         amount: 0,
         status: "SETTLED",
       },
       ...ledger,
-    ];
+    ] : ledger;
     writeOrders(nextOrders);
     writeLedger(nextLedger);
 
@@ -1184,7 +1452,11 @@ export default function DashboardPage() {
     setLedger(nextLedger);
     markItemsSoldAndPurge([{ title: target.itemTitle }]);
     void syncOrderActionToBackend(orderId, "confirm");
-    notify(`Pesanan selesai • Dana ${formatRupiah(net)} diteruskan ke penjual (${target.counterparty})`);
+    notify(
+      isLegacyOrder
+        ? `Order lama selesai • Dana ${formatRupiah(net)} diteruskan ke penjual (${target.counterparty})`
+        : `Pesanan selesai • saldo penjual sudah diterima sejak pembayaran`
+    );
   };
 
   const handleShipOrder = (orderId: string) => {
@@ -1193,7 +1465,7 @@ export default function DashboardPage() {
     const perspective = resolveOrderPerspective(target, user.username);
     if (
       perspective !== "seller" ||
-      target.stage !== "PAID_IN_ESCROW" ||
+      !(target.stage === "PAID" || target.stage === "PAID_IN_ESCROW") ||
       target.fulfillmentMethod === "meetup"
     ) return;
     const awb = `${getCourierAwbPrefix(target.courier)}-${Math.floor(1000000 + Math.random() * 8999999)}`;
@@ -1240,11 +1512,12 @@ export default function DashboardPage() {
   const handleSendNetPrice = (threadId: string, customNet?: number) => {
     const target = threads.find((t) => t.id === threadId);
     if (!target) return;
-    const netAmt = Math.max(10000, Math.round(customNet || target.netPrice));
+    const netAmt = Math.max(0, Math.round(customNet ?? target.offerAmount ?? 0));
     const nowTime = new Date().toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
     });
+    const netText = `Gimana kalau kita sepakati di ${formatRupiah(netAmt)} kak? Bebas lanjut nego di chat ya.`;
     setThreads((prev) =>
       prev.map((t) =>
         t.id === threadId
@@ -1254,12 +1527,13 @@ export default function DashboardPage() {
               netPrice: netAmt,
               offerAmount: netAmt,
               offerState: "COUNTERED",
+              lastOfferByMe: true,
               messages: [
                 ...t.messages,
                 {
                   id: `net-${Date.now()}`,
                   sender: "seller",
-                  text: `Harga net / pas saya di ${formatRupiah(netAmt)} ya kak. Kalau ingin harga berbeda dari net, yuk diskusikan lagi di chat ini.`,
+                  text: netText,
                   time: nowTime,
                   offerAmount: netAmt,
                   offerState: "COUNTERED",
@@ -1270,24 +1544,24 @@ export default function DashboardPage() {
           : t
       )
     );
+    void syncChatMessageToBackend(threadId, netText, netAmt, true);
     setChatPriceInput(String(netAmt));
-    notify(`Harga net ${formatRupiah(netAmt)} dikirim ke chat`);
+    notify(`Tawaran balik ${formatRupiah(netAmt)} dikirim ke chat`);
   };
 
   const handleProposeChatPrice = (threadId: string, proposed: number) => {
     const target = threads.find((t) => t.id === threadId);
     if (!target) return;
-    const amt = Math.max(10000, Math.round(proposed));
+    const amt = Math.max(0, Math.round(proposed || 0));
     const nowTime = new Date().toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const relNote =
-      amt > target.netPrice
-        ? "di atas harga net"
-        : amt < target.netPrice
-        ? "di bawah harga net"
-        : "pas di harga net";
+    const senderRole = target.myRole || chatRole;
+    const proposalText =
+      senderRole === "buyer"
+        ? `Boleh kita sepakati di ${formatRupiah(amt)} kak?`
+        : `Gimana kalau kita deal di ${formatRupiah(amt)} kak?`;
     setThreads((prev) =>
       prev.map((t) =>
         t.id === threadId
@@ -1295,32 +1569,31 @@ export default function DashboardPage() {
               ...t,
               unread: false,
               offerAmount: amt,
-              offerState: "PENDING",
+              offerState: senderRole === "seller" ? "COUNTERED" : "PENDING",
+              lastOfferByMe: true,
               messages: [
                 ...t.messages,
                 {
                   id: `prop-${Date.now()}`,
-                  sender: chatRole,
-                  text:
-                    chatRole === "buyer"
-                      ? `Boleh kita sepakati di ${formatRupiah(amt)} (${relNote}) kak?`
-                      : `Gimana kalau kita deal tengah di ${formatRupiah(amt)} (${relNote}) kak?`,
+                  sender: senderRole,
+                  text: proposalText,
                   time: nowTime,
                   offerAmount: amt,
-                  offerState: "PENDING",
+                  offerState: senderRole === "seller" ? "COUNTERED" : "PENDING",
                 },
               ],
             }
           : t
       )
     );
-    notify(`Usulan harga ${formatRupiah(amt)} dikirim ke chat`);
+    void syncChatMessageToBackend(threadId, proposalText, amt, false);
+    notify(`Tawaran ${formatRupiah(amt)} dikirim ke chat`);
   };
 
   const handleAcceptOffer = (threadId: string, e?: React.MouseEvent, overrideAmount?: number) => {
     const target = threads.find((t) => t.id === threadId);
     if (!target) return;
-    const dealPrice = overrideAmount ?? target.offerAmount;
+    const dealPrice = Math.max(0, Math.round(overrideAmount ?? target.offerAmount ?? 0));
     if (e) {
       burstRef.current?.burst(
         e.clientX,
@@ -1342,7 +1615,7 @@ export default function DashboardPage() {
                 {
                   id: `sys-${Date.now()}`,
                   sender: "system",
-                  text: `Deal disepakati ${formatRupiah(dealPrice)} • Siap checkout escrow (potongan transaksi ${formatRupiah(TRANSACTION_FEE)})`,
+                  text: `Deal! Harga kesepakatan ${formatRupiah(dealPrice)} disetujui sesuai obrolan (bebas tanpa patokan harga).`,
                   time: "Baru saja",
                 },
               ],
@@ -1350,7 +1623,8 @@ export default function DashboardPage() {
           : t
       )
     );
-    notify(`Harga ${formatRupiah(dealPrice)} disepakati`);
+    void syncOfferActionToBackend(threadId, "ACCEPT", undefined, undefined, dealPrice);
+    notify(`Deal! Harga ${formatRupiah(dealPrice)} disepakati`);
   };
 
   const handleRejectOffer = (threadId: string) => {
@@ -1359,6 +1633,7 @@ export default function DashboardPage() {
         t.id === threadId ? { ...t, unread: false, offerState: "REJECTED" } : t
       )
     );
+    void syncOfferActionToBackend(threadId, "REJECT");
     notify("Tawaran ditolak");
   };
 
@@ -1387,6 +1662,25 @@ export default function DashboardPage() {
     void syncChatMessageToBackend(activeThread.id, text);
   };
 
+  const resetSellForm = useCallback(() => {
+    setSellTitle("");
+    setSellCategory("Elektronik");
+    setSellCondition("Sangat Baik");
+    setSellPrice("2850000");
+    setSellNetPrice("2550000");
+    setSellFixedPrice(false);
+    setSellPhoto(null);
+    setSellPhotoMeta("");
+    setSellPhotoError(null);
+    setSellPhotoDragging(false);
+    if (sellFileInputRef.current) sellFileInputRef.current.value = "";
+  }, []);
+
+  const openSellForm = useCallback(() => {
+    resetSellForm();
+    setSellOpen(true);
+  }, [resetSellForm]);
+
   const handleSellPhotoFile = async (file: File | undefined | null) => {
     if (!file) return;
     try {
@@ -1401,68 +1695,159 @@ export default function DashboardPage() {
     }
   };
 
-  const handleCreateListing = (e: React.FormEvent) => {
+  const handleSellerPermissionRequest = async () => {
+    if (sellSubmitting) return;
+    setSellSubmitting(true);
+    try {
+      const result = await requestSellerPermissionToBackend({
+        store_name: user.name,
+        reason: "Mengajukan izin untuk menjual barang preloved melalui SECOND.",
+        city: user.city,
+      });
+      if (!result.ok) {
+        notify(result.error || "Pengajuan izin berjualan belum berhasil dikirim.");
+        return;
+      }
+      const storedUser = readUserSession();
+      if (storedUser) {
+        setUser({
+          name: storedUser.name,
+          username: storedUser.username,
+          city: storedUser.city,
+          email: storedUser.email,
+          phone: storedUser.phone,
+          avatarUrl: storedUser.avatarUrl,
+          canSell: storedUser.canSell,
+          sellerPermission: storedUser.sellerPermission,
+        });
+      }
+      notify("Pengajuan izin berjualan masuk ke antrean Admin SECOND.");
+    } catch {
+      notify("Pengajuan belum terkirim. Periksa koneksi server lalu coba lagi.");
+    } finally {
+      setSellSubmitting(false);
+    }
+  };
+
+  const handleCreateListing = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sellSubmitting) return;
+    if (user.canSell === false) {
+      notify("Ajukan izin berjualan terlebih dahulu. Iklan baru bisa dikirim setelah disetujui Admin.");
+      return;
+    }
     if (!sellPhoto) {
       setSellPhotoError("Foto barang wajib diunggah sebelum menayangkan iklan.");
       notify("Wajib sertakan foto barang yang mau dijual");
       sellPhotoZoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const res = publishListingToStore({
-      title: sellTitle.trim() || "Barang Preloved",
-      category: sellCategory,
-      condition: sellCondition,
-      price: Number(sellPrice) || 2850000,
-      netPrice: Number(sellNetPrice) || 2550000,
-      negotiable: !sellFixedPrice,
-      photo: sellPhoto,
-      city: user.city,
-    });
-    if (!res.ok) {
-      notify(res.error);
-      return;
+    setSellSubmitting(true);
+    try {
+      const res = await publishListingToStore({
+        title: sellTitle.trim() || "Barang Preloved",
+        category: sellCategory,
+        condition: sellCondition,
+        price: Number(sellPrice) || 2850000,
+        netPrice: Number(sellNetPrice) || 2550000,
+        negotiable: !sellFixedPrice,
+        photo: sellPhoto,
+        city: user.city,
+      });
+      if (!res.ok) {
+        notify(res.error);
+        return;
+      }
+      setListings(readListings());
+      setBalance(res.balance);
+      setBalanceFlashKey((k) => k + 1);
+      setLedger(readLedger());
+      resetSellForm();
+      setSellOpen(false);
+      setActiveTab("toko");
+      notify(
+        res.listing.status === "PENDING_REVIEW"
+          ? `"${res.listing.title}" tersimpan dan menunggu moderasi Admin • Potongan ${formatRupiah(livePostingFee)}`
+          : `"${res.listing.title}" tersimpan di Toko & Katalog • Potongan ${formatRupiah(livePostingFee)}`
+      );
+    } catch {
+      notify("Iklan belum tersimpan ke database. Periksa koneksi server lalu coba lagi.");
+    } finally {
+      setSellSubmitting(false);
     }
-    setListings(readListings());
-    setBalance(res.balance);
-    setBalanceFlashKey((k) => k + 1);
-    setLedger(readLedger());
-    setSellTitle("");
-    setSellPrice("2850000");
-    setSellNetPrice("2550000");
-    setSellFixedPrice(false);
-    setSellPhoto(null);
-    setSellPhotoMeta("");
-    setSellPhotoError(null);
-    if (sellFileInputRef.current) sellFileInputRef.current.value = "";
-    setSellOpen(false);
-    setActiveTab("toko");
-    notify(`"${res.listing.title}" tayang di Toko & Katalog • Potongan ${formatRupiah(POSTING_FEE)}`);
   };
 
-  const handleWithdraw = (e: React.FormEvent) => {
+  const handleTopup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amt = Number(withdrawAmt) || 0;
-    if (amt < 50000 || amt > balance) {
-      notify("Nominal tidak sesuai saldo");
+    const amt = Math.round(Number(topupAmt) || 0);
+    if (amt < 1000 || amt > 500_000_000) {
+      notify("Nominal top up minimal Rp 1.000");
       return;
     }
-    setBalance((prev) => prev - amt);
-    setLedger((prev) => [
-      {
-        id: `lg-w-${Date.now()}`,
-        date: "Hari ini",
-        title: "Tarik ke BCA •••• 8821",
-        orderCode: `WD-${Math.floor(100 + Math.random() * 899)}`,
-        type: "PAYOUT",
-        amount: -amt,
-        status: "SETTLED",
-      },
-      ...prev,
-    ]);
-    setWithdrawOpen(false);
-    void syncPayoutToBackend(amt);
-    notify(`${formatRupiah(amt)} dikirim ke BCA`);
+    setTopupSubmitting(true);
+    try {
+      const res = await syncTopupToBackend({
+        amount: amt,
+        method: topupMethod,
+      });
+      if (res.ok) {
+        if (!res.requiresAdminApproval && typeof res.balance === "number") {
+          setBalance(res.balance);
+          setBalanceFlashKey((k) => k + 1);
+        }
+        setTopupOpen(false);
+        notify(
+          res.requiresAdminApproval
+            ? `Pengajuan top up ${formatRupiah(amt)} via ${topupMethod} menunggu izin Admin SECOND®. Saldo belum bertambah.`
+            : `Top up ${formatRupiah(amt)} via ${topupMethod} berhasil masuk Dompet`
+        );
+      } else {
+        notify(res.error || "Masuk akun & sambungkan ke server SECOND® untuk mengajukan top up ke Admin.");
+      }
+    } finally {
+      setTopupSubmitting(false);
+    }
+  };
+
+  const handleWithdraw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Math.round(Number(withdrawAmt) || 0);
+    const cleanAcc = withdrawAccNum.trim();
+    const cleanHolder = withdrawHolder.trim() || user.name;
+    if (amt < 10000 || amt > balance) {
+      notify("Nominal tarik minimal Rp 10.000 dan tidak melebihi saldo tersedia");
+      return;
+    }
+    if (cleanAcc.length < 5) {
+      notify("Isi nomor rekening / nomor e-wallet tujuan minimal 5 digit");
+      return;
+    }
+    setWithdrawSubmitting(true);
+    try {
+      const res = await syncPayoutToBackend({
+        amount: amt,
+        bankName: withdrawBank,
+        accountNumber: cleanAcc,
+        accountHolderName: cleanHolder,
+      });
+      if (res.ok) {
+        if (typeof res.balance === "number") setBalance(res.balance);
+        else if (res.requiresAdminApproval) {
+          setBalance((prev) => Math.max(0, prev - amt));
+        }
+        setBalanceFlashKey((k) => k + 1);
+        setWithdrawOpen(false);
+        notify(
+          res.requiresAdminApproval
+            ? `Pengajuan pencairan ${formatRupiah(amt)} menunggu izin Admin SECOND®. Saldo ditahan sementara; dana belum dikirim.`
+            : `Pencairan ${formatRupiah(amt)} ke ${withdrawBank} (${cleanAcc.slice(-4)}) berhasil diproses.`
+        );
+      } else {
+        notify(res.error || "Masuk akun & sambungkan ke server SECOND® untuk mengajukan pencairan ke Admin.");
+      }
+    } finally {
+      setWithdrawSubmitting(false);
+    }
   };
 
   // Interactive Area + Line Analytics for Dompet tab
@@ -1498,7 +1883,7 @@ export default function DashboardPage() {
   const safeChartIdx = Math.min(chartIdx, sparkline.pts.length - 1);
   const activePoint = sparkline.pts[safeChartIdx];
 
-  // Live 4-Step Fund & Escrow Pipeline derived from real orders
+  // Live order journey derived from real transactions
   const fundProcess = useMemo(() => {
     const sumBy = (stage: DashboardOrder["stage"]) => {
       const list = orders.filter((o) => o.stage === stage);
@@ -1507,7 +1892,12 @@ export default function DashboardPage() {
         amount: list.reduce((s, o) => s + o.amount, 0),
       };
     };
-    const paid = sumBy("PAID_IN_ESCROW");
+    const paid = {
+      count: orders.filter((o) => o.stage === "PAID" || o.stage === "PAID_IN_ESCROW").length,
+      amount: orders
+        .filter((o) => o.stage === "PAID" || o.stage === "PAID_IN_ESCROW")
+        .reduce((s, o) => s + o.amount, 0),
+    };
     const shipped = sumBy("SHIPPED");
     const delivered = sumBy("DELIVERED");
     const completed = sumBy("COMPLETED");
@@ -1515,14 +1905,14 @@ export default function DashboardPage() {
       1,
       paid.amount + shipped.amount + delivered.amount + completed.amount
     );
-    const settledPct = Math.round((completed.amount / totalAll) * 100);
+    const completedPct = Math.round((completed.amount / totalAll) * 100);
     const activeOrdersCount = paid.count + shipped.count + delivered.count;
     return {
       steps: [
         {
           step: "01",
-          label: "Dibayar (Escrow)",
-          hint: "Penjual siapkan paket",
+          label: "Dibayar",
+          hint: "Saldo penjual bertambah",
           ...paid,
           tone: "neutral" as const,
         },
@@ -1542,26 +1932,28 @@ export default function DashboardPage() {
         },
         {
           step: "04",
-          label: "Cair ke Saldo",
-          hint: "Barang diterima · cair",
+          label: "Pesanan Selesai",
+          hint: "Pembeli mengonfirmasi penerimaan",
           ...completed,
           tone: "emerald" as const,
         },
       ],
-      settledPct,
+      completedPct,
       activeOrdersCount,
     };
   }, [orders]);
 
   const orderProgressPercent = (stage: DashboardOrder["stage"]) => {
-    if (stage === "PAID_IN_ESCROW") return 25;
+    if (stage === "WAITING_PAYMENT") return 8;
+    if (stage === "PAID" || stage === "PAID_IN_ESCROW") return 25;
     if (stage === "SHIPPED") return 55;
     if (stage === "DELIVERED") return 82;
     return 100;
   };
 
   const stageLabel = (stage: DashboardOrder["stage"]) => {
-    if (stage === "PAID_IN_ESCROW") return "Dibayar";
+    if (stage === "WAITING_PAYMENT") return "Menunggu pembayaran";
+    if (stage === "PAID" || stage === "PAID_IN_ESCROW") return "Dibayar";
     if (stage === "SHIPPED") return "Dikirim";
     if (stage === "DELIVERED") return "Tiba";
     if (stage === "DISPUTED") return "Komplain";
@@ -1593,26 +1985,6 @@ export default function DashboardPage() {
       ref={rootRef}
       className={`relative min-h-screen w-full transition-colors duration-300 ${pageBg}`}
     >
-      {/* Liquid Radial Theme Polarity Ripple Wave */}
-      {themeWave && (
-        <div
-          key={themeWave.id}
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[115]"
-          style={
-            {
-              "--wx": `${themeWave.x}px`,
-              "--wy": `${themeWave.y}px`,
-              background:
-                themeWave.to === "light"
-                  ? "radial-gradient(circle at var(--wx) var(--wy), rgba(234,232,228,0.95) 0%, rgba(255,215,195,0.4) 55%, transparent 100%)"
-                  : "radial-gradient(circle at var(--wx) var(--wy), rgba(17,19,23,0.95) 0%, rgba(217,67,43,0.2) 55%, transparent 100%)",
-              animation: "themeRippleOut 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards",
-            } as React.CSSProperties
-          }
-        />
-      )}
-
       {/* Micro-Celebration + Parabolic Fly-to-Navbar FX Canvas */}
       <BurstCanvas ref={burstRef} />
 
@@ -1678,8 +2050,7 @@ export default function DashboardPage() {
             {TABS.map((t) => {
               const active = activeTab === t.id;
               const hasTxDot =
-                t.id === "transaksi" &&
-                (pendingOffers.length > 0 || Boolean(actionableOrder));
+                t.id === "transaksi" && Boolean(actionableOrder);
               const favCount = t.id === "favorit" ? savedItems.length : 0;
               return (
                 <button
@@ -1745,11 +2116,24 @@ export default function DashboardPage() {
 
             <button
               type="button"
-              onClick={handleToggleTheme}
-              aria-label="Ganti tema"
-              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all hover:rotate-12 active:scale-90 cursor-pointer ${hairline} hover:border-current/40`}
+              onClick={() => {
+                setActiveTab("chat");
+                window.scrollTo({ top: 0 });
+              }}
+              title="Riwayat Chat"
+              aria-label="Riwayat Chat"
+              className={`relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                activeTab === "chat"
+                  ? "border-[#00a884] bg-[#00a884]/15 text-[#00a884]"
+                  : `${hairline} hover:border-[#00a884] hover:text-[#00a884]`
+              }`}
             >
-              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <MessageCircle className="w-3.5 h-3.5" />
+              {threads.filter((t) => t.unread).length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00a884] text-white font-mono text-[9px] font-semibold flex items-center justify-center">
+                  {threads.filter((t) => t.unread).length}
+                </span>
+              )}
             </button>
 
             <button
@@ -1772,7 +2156,7 @@ export default function DashboardPage() {
 
             <MagneticButton
               type="button"
-              onClick={() => setSellOpen(true)}
+              onClick={openSellForm}
               className={`px-4 h-9 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 active:scale-95 cursor-pointer ${
                 isDark
                   ? "bg-white text-[#111214] hover:bg-[#e6e4e2]"
@@ -1789,9 +2173,20 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}
                 aria-label="Menu profil"
-                className={`w-9 h-9 rounded-full font-display font-semibold text-[13px] flex items-center justify-center border transition-colors cursor-pointer ${hairline} ${subtleBg}`}
+                className={`relative w-9 h-9 rounded-full font-display font-semibold text-[13px] flex items-center justify-center border overflow-hidden transition-colors cursor-pointer ${hairline} ${subtleBg}`}
               >
-                {user.name.slice(0, 1).toUpperCase()}
+                {user.avatarUrl ? (
+                  <Image
+                    src={resolveAvatarUrl(user.avatarUrl)}
+                    alt=""
+                    fill
+                    sizes="36px"
+                    unoptimized
+                    className="object-cover"
+                  />
+                ) : (
+                  user.name.slice(0, 1).toUpperCase()
+                )}
               </button>
               {profileMenuOpen && (
                 <div
@@ -1803,6 +2198,30 @@ export default function DashboardPage() {
                       @{user.username}
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setProfileModalOpen(true);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-[12.5px] flex items-center gap-2 hover:bg-current/5 transition-colors cursor-pointer mt-1"
+                  >
+                    {user.avatarUrl ? (
+                      <span className="relative h-4 w-4 overflow-hidden rounded-full">
+                        <Image
+                          src={resolveAvatarUrl(user.avatarUrl)}
+                          alt=""
+                          fill
+                          sizes="16px"
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </span>
+                    ) : (
+                      <UserRound className="w-3.5 h-3.5 opacity-60" />
+                    )}
+                    <span>Atur Profil</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => navigateWithShutter("/", "home")}
@@ -1938,10 +2357,10 @@ export default function DashboardPage() {
                   className={`text-left group pl-6 sm:pl-10 border-l ${hairline} cursor-pointer`}
                 >
                   <span className={`font-mono text-[9.5px] tracking-[0.12em] uppercase block ${muted}`}>
-                    Escrow
+                    Order lama
                   </span>
                   <RollingNumber
-                    value={escrowHeld}
+                    value={legacyHeld}
                     format="currency"
                     className="font-display text-[20px] sm:text-[26px] font-medium tracking-[-0.03em] mt-1 block group-hover:text-[#d9432b] transition-colors"
                   />
@@ -1950,18 +2369,17 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab("transaksi");
-                    setTransaksiSub("nego");
+                    setActiveTab("chat");
                   }}
                   className={`text-left group pl-6 sm:pl-10 border-l ${hairline} cursor-pointer`}
                 >
                   <span className={`font-mono text-[9.5px] tracking-[0.12em] uppercase block ${muted}`}>
-                    Tawaran
+                    Riwayat Chat
                   </span>
-                  <div className="font-display text-[20px] sm:text-[26px] font-medium tracking-[-0.03em] mt-1 flex items-center gap-2 group-hover:text-[#d9432b] transition-colors">
-                    <RollingNumber value={pendingOffers.length} />
-                    {pendingOffers.length > 0 && (
-                      <span className="w-2 h-2 rounded-full bg-[#d9432b]" />
+                  <div className="font-display text-[20px] sm:text-[26px] font-medium tracking-[-0.03em] mt-1 flex items-center gap-2 group-hover:text-[#00a884] transition-colors">
+                    <RollingNumber value={threads.length} />
+                    {threads.some((t) => t.unread) && (
+                      <span className="w-2 h-2 rounded-full bg-[#00a884]" />
                     )}
                   </div>
                 </button>
@@ -2058,7 +2476,7 @@ export default function DashboardPage() {
                           </MagneticButton>
                         );
                       }
-                      if (actionableOrder.stage === "PAID_IN_ESCROW") {
+                      if (actionableOrder.stage === "PAID" || actionableOrder.stage === "PAID_IN_ESCROW") {
                         return (
                           <MagneticButton
                             type="button"
@@ -2110,19 +2528,12 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <MagneticButton
-                        type="button"
-                        onClick={(e) => handleAcceptOffer(pendingOffers[0].id, e)}
-                        className="px-3.5 h-9 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[11.5px] font-medium active:scale-95 cursor-pointer"
-                      >
-                        Deal
-                      </MagneticButton>
                       <button
                         type="button"
-                        onClick={() => setActiveThreadId(pendingOffers[0].id)}
-                        className={`px-3 h-9 rounded-full border text-[11.5px] transition-colors cursor-pointer ${hairline} hover:border-current/40`}
+                        onClick={() => openThreadInWhatsApp(pendingOffers[0].id)}
+                        className="px-4 h-9 rounded-full bg-[#00a884] hover:bg-[#029676] text-white text-[11.5px] font-medium transition-colors cursor-pointer"
                       >
-                        Chat
+                        Buka Chat
                       </button>
                     </div>
                   </div>
@@ -2149,7 +2560,7 @@ export default function DashboardPage() {
                       opacity: catPillStyle.ready ? 1 : 0,
                     }}
                   />
-                  {CATEGORIES.map((cat) => {
+                  {liveCategories.map((cat) => {
                     const active = category === cat;
                     return (
                       <button
@@ -2469,6 +2880,61 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ==================== VIEW 2.5: RIWAYAT CHAT ALA WHATSAPP ==================== */}
+        {activeTab === "chat" && (
+          <div key="chat" className="space-y-5">
+            <div className={`ed-reveal pb-4 border-b ${hairline} flex flex-wrap items-end justify-between gap-4`}>
+              <div>
+                <p className={`font-mono text-[10px] tracking-[0.14em] uppercase ${muted}`}>
+                  RIWAYAT OBROLAN &amp; KONTAK
+                </p>
+                <h1 className="font-display text-[32px] sm:text-[42px] font-medium tracking-[-0.04em] leading-none mt-1.5 flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-full bg-[#00a884]/15 text-[#00a884] inline-flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5" />
+                  </span>
+                  <span>Chat &amp; Riwayat Kontak</span>
+                </h1>
+              </div>
+              <p className={`text-[12.5px] max-w-md ${muted}`}>
+                Lihat semua orang yang pernah kamu ajak mengobrol, cari isi chat
+                lama, atau lanjutkan tawar-menawar langsung seperti di WhatsApp.
+              </p>
+            </div>
+
+            <WhatsAppChatHub
+              threads={threads}
+              orders={orders}
+              catalogItems={allCatalog.filter(
+                (it) =>
+                  !it.sellerUsername ||
+                  it.sellerUsername.toLowerCase() !== user.username.toLowerCase()
+              )}
+              currentUserName={user.name}
+              currentUserCity={user.city}
+              balance={balance}
+              isDark={isDark}
+              selectedThreadId={waThreadId}
+              onSelectThread={(id) => setWaThreadId(id)}
+              onMarkThreadRead={handleMarkThreadRead}
+              onSendMessage={handleSendWhatsAppMessage}
+              onProposePrice={handleProposeChatPrice}
+              onSendNetPrice={handleSendNetPrice}
+              onAcceptOffer={handleAcceptOffer}
+              onRejectOffer={handleRejectOffer}
+              onCheckoutDeal={(thread, method, courier, meetupPlace, paymentMethod, e) =>
+                handleCheckoutDeal(thread, e, { method, courier, meetupPlace, paymentMethod })
+              }
+              onStartNewChat={handleStartNewWhatsAppChat}
+              onOpenOrder={(orderId) => {
+                setActiveTab("transaksi");
+                setTransaksiSub("pesanan");
+                focusTarget(`order-${orderId}`);
+              }}
+              onOpenTopup={() => setTopupOpen(true)}
+            />
+          </div>
+        )}
+
         {/* ==================== VIEW 3: TRANSAKSI (PESANAN & NEGO) ==================== */}
         {activeTab === "transaksi" && (
           <div key="transaksi" className="space-y-8 max-w-4xl">
@@ -2505,7 +2971,7 @@ export default function DashboardPage() {
               <div className="space-y-4">
                 <div className={`ed-reveal rounded-2xl border p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12px] ${hairline} ${subtleBg}`}>
                   {[
-                    { step: "01", label: "Penjual Siapkan & Kirim", count: orders.filter((o) => o.stage === "PAID_IN_ESCROW").length },
+                    { step: "01", label: "Penjual Siapkan & Kirim", count: orders.filter((o) => o.stage === "PAID" || o.stage === "PAID_IN_ESCROW").length },
                     { step: "02", label: "Kurir Menuju Pembeli", count: orders.filter((o) => o.stage === "SHIPPED").length },
                     { step: "03", label: "Tiba di Pembeli", count: orders.filter((o) => o.stage === "DELIVERED").length },
                     { step: "04", label: "Diterima · Dana Cair", count: orders.filter((o) => o.stage === "COMPLETED").length },
@@ -2564,6 +3030,7 @@ export default function DashboardPage() {
                     const perspective = resolveOrderPerspective(ord, user.username);
                     const journeySteps = getOrderJourneySteps({
                       stage: ord.stage,
+                      settlementMode: ord.settlementMode || (ord.escrowStatus === "HELD" || ord.escrowStatus === "FROZEN" ? "LEGACY_ESCROW" : "DIRECT"),
                       fulfillmentMethod: ord.fulfillmentMethod,
                       courier: ord.courier,
                       awb: ord.awb,
@@ -2624,7 +3091,7 @@ export default function DashboardPage() {
                             ) : ord.fulfillmentMethod !== "meetup" ? (
                               <span className="ml-2 text-amber-300/90">
                                 · Ongkir {formatRupiah(ord.shippingFee)} · Pajak{" "}
-                                {formatRupiah(ord.taxFee ?? DELIVERY_TAX_FEE)}
+                                {formatRupiah(ord.taxFee ?? liveDeliveryTaxFee)}
                               </span>
                             ) : null}
                           </div>
@@ -2632,7 +3099,17 @@ export default function DashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        {ord.stage === "PAID_IN_ESCROW" && perspective === "seller" && ord.fulfillmentMethod !== "meetup" && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenOrderChat(ord)}
+                          className="px-3.5 h-9 rounded-full border border-[#00a884]/40 bg-[#00a884]/10 hover:bg-[#00a884] text-[#00a884] hover:text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>
+                            Chat {perspective === "seller" ? "Pembeli" : "Penjual"}
+                          </span>
+                        </button>
+                        {(ord.stage === "PAID" || ord.stage === "PAID_IN_ESCROW") && perspective === "seller" && ord.fulfillmentMethod !== "meetup" && (
                           <button
                             type="button"
                             onClick={() => handleShipOrder(ord.id)}
@@ -2644,7 +3121,7 @@ export default function DashboardPage() {
                             <span>Penjual Kirim Paket</span>
                           </button>
                         )}
-                        {ord.stage === "PAID_IN_ESCROW" && perspective === "buyer" && ord.fulfillmentMethod !== "meetup" && (
+                        {(ord.stage === "PAID" || ord.stage === "PAID_IN_ESCROW") && perspective === "buyer" && ord.fulfillmentMethod !== "meetup" && (
                           <span className={`font-mono text-[10.5px] px-3 py-1.5 rounded-full border ${hairline} ${muted}`}>
                             Menunggu Penjual Kirim
                           </span>
@@ -2708,7 +3185,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       {perspective === "buyer" &&
-                        (ord.stage === "PAID_IN_ESCROW" || ord.stage === "SHIPPED") && (
+                        (ord.stage === "PAID" || ord.stage === "PAID_IN_ESCROW" || ord.stage === "SHIPPED") && (
                           <p className={`text-[10.5px] ${muted}`}>
                             Status perjalanan diperbarui penjual; resi dan progres bisa kamu pantau di sini.
                           </p>
@@ -2759,59 +3236,73 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="divide-y divide-current/10">
-                {threads.map((t) => (
-                  <div
-                    key={t.id}
-                    onClick={() => setActiveThreadId(t.id)}
-                    className="ed-reveal py-5 flex items-center justify-between gap-4 cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div className="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0">
-                        <Image
-                          src={t.listingImage}
-                          alt={t.listingTitle}
-                          fill
-                          sizes="56px"
-                          className="object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[15px] font-medium group-hover:text-[#d9432b] transition-colors">
-                            {t.buyerName}
-                          </span>
-                          {t.unread && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#d9432b]" />
+                {threads.map((t) => {
+                  const cp = getChatCounterparty(t, user.name);
+                  const lastMsg = t.messages[t.messages.length - 1];
+                  return (
+                    <div
+                      key={t.id}
+                      onClick={() => openThreadInWhatsApp(t.id)}
+                      className="ed-reveal py-5 flex items-center justify-between gap-4 cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <div className="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0">
+                          <Image
+                            src={t.listingImage}
+                            alt={t.listingTitle}
+                            fill
+                            sizes="56px"
+                            className="object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[15px] font-medium group-hover:text-[#00a884] transition-colors">
+                              {cp.name}
+                            </span>
+                            <span className={`text-[10.5px] px-2 py-0.5 rounded-full border ${hairline} ${muted}`}>
+                              {cp.roleLabel}
+                            </span>
+                            {t.unread && (
+                              <span className="w-2 h-2 rounded-full bg-[#00a884]" />
+                            )}
+                          </div>
+                          <div className={`text-[12.5px] truncate ${muted}`}>
+                            {t.listingTitle}
+                          </div>
+                          {lastMsg && (
+                            <div className={`text-[11.5px] truncate mt-0.5 opacity-75 ${muted}`}>
+                              “{lastMsg.text}” · {lastMsg.time}
+                            </div>
                           )}
                         </div>
-                        <div className={`text-[12.5px] truncate ${muted}`}>
-                          {t.listingTitle}
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-display text-[16px] font-medium">
+                          {formatRupiah(t.offerAmount)}
+                        </div>
+                        <div
+                          className={`font-mono text-[9.5px] uppercase mt-0.5 ${
+                            t.offerState === "ACCEPTED"
+                              ? "text-[#00a884]"
+                              : t.offerState === "PENDING" || t.offerState === "COUNTERED"
+                              ? "text-[#d9432b]"
+                              : muted
+                          }`}
+                        >
+                          {t.offerState === "ACCEPTED"
+                            ? "Sepakat"
+                            : t.offerState === "COUNTERED"
+                            ? "Tawar Balik"
+                            : t.offerState === "PENDING"
+                            ? "Menunggu"
+                            : "Ditolak"}
                         </div>
                       </div>
                     </div>
-
-                    <div className="text-right shrink-0">
-                      <div className="font-display text-[16px] font-medium">
-                        {formatRupiah(t.offerAmount)}
-                      </div>
-                      <div
-                        className={`font-mono text-[9.5px] uppercase mt-0.5 ${
-                          t.offerState === "ACCEPTED"
-                            ? "text-emerald-400"
-                            : t.offerState === "PENDING"
-                            ? "text-[#d9432b]"
-                            : muted
-                        }`}
-                      >
-                        {t.offerState === "ACCEPTED"
-                          ? "Deal"
-                          : t.offerState === "PENDING"
-                          ? "Menunggu"
-                          : "Ditolak"}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2828,7 +3319,7 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSellOpen(true)}
+                onClick={openSellForm}
                 className={`px-5 h-10 rounded-full text-[12.5px] font-medium inline-flex items-center gap-2 transition-transform active:scale-95 cursor-pointer ${
                   isDark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"
                 }`}
@@ -2846,7 +3337,7 @@ export default function DashboardPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSellOpen(true)}
+                  onClick={openSellForm}
                   className="px-5 h-10 rounded-full bg-[#d9432b] text-white text-[12.5px] font-medium cursor-pointer"
                 >
                   Pasang Iklan Baru
@@ -2872,11 +3363,17 @@ export default function DashboardPage() {
                       sizes="(max-width: 640px) 100vw, 33vw"
                       className="object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                     />
-                    <span className="absolute z-10 top-3.5 left-3.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md text-white font-mono text-[9.5px] uppercase tracking-[0.08em]">
+                    <span className="absolute z-10 top-3.5 left-3.5 px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-white font-mono text-[9.5px] uppercase tracking-[0.08em]">
                       {item.status === "ACTIVE"
                         ? "Aktif"
                         : item.status === "PENDING_REVIEW"
-                        ? "Ditinjau"
+                        ? "Menunggu Review"
+                        : item.status === "NEEDS_REVISION"
+                        ? "Perlu Revisi"
+                        : item.status === "REJECTED"
+                        ? "Ditolak"
+                        : item.status === "TAKEDOWN"
+                        ? "Diturunkan"
                         : "Dipesan"}
                     </span>
                   </EditorialPhotoFrame>
@@ -2886,12 +3383,20 @@ export default function DashboardPage() {
                       {formatRupiah(item.price)}
                     </span>
                   </div>
+                  {item.moderationReason &&
+                    (item.status === "NEEDS_REVISION" ||
+                      item.status === "REJECTED" ||
+                      item.status === "TAKEDOWN") && (
+                      <p className="mt-1.5 rounded-lg bg-[#d9432b]/12 border border-[#d9432b]/25 px-2.5 py-1.5 text-[11px] text-[#ff8672]">
+                        Catatan Pengelola: {item.moderationReason}
+                      </p>
+                    )}
                   <div className={`mt-1 flex items-center justify-between gap-2 text-[12px] ${muted}`}>
                     <span className="truncate">
                       Net {formatRupiah(item.netPrice)} · {item.views} dilihat
                     </span>
                     <div className="flex items-center gap-2.5 shrink-0">
-                      {item.status === "PENDING_REVIEW" && (
+                      {item.status === "PENDING_REVIEW" && !requirePreModeration && (
                         <button
                           type="button"
                           onClick={() => {
@@ -2900,23 +3405,39 @@ export default function DashboardPage() {
                                 x.id === item.id ? { ...x, status: "ACTIVE" } : x
                               )
                             );
-                            notify("Iklan sekarang aktif");
+                            void syncActivateListingToBackend(item.id);
+                            notify("Iklan sekarang aktif di Katalog untuk semua pengguna");
                           }}
                           className="text-[#d9432b] hover:underline cursor-pointer"
                         >
                           Aktifkan
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markItemsSoldAndPurge([{ id: item.id, title: item.title }]);
-                          notify(`"${item.title}" terjual • postingan langsung dihapus`);
-                        }}
-                        className="text-emerald-400 hover:underline cursor-pointer"
-                      >
-                        Tandai Terjual
-                      </button>
+                      {item.status === "PENDING_REVIEW" && requirePreModeration && (
+                        <span className="text-[11px] text-amber-400">
+                          Di antrean Pengelola
+                        </span>
+                      )}
+                      {item.status !== "RESERVED" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            markItemsSoldAndPurge([{ id: item.id, title: item.title }]);
+                            void syncMarkListingSoldToBackend(item.id).then((synced) => {
+                              notify(
+                                synced === true
+                                  ? `"${item.title}" terjual • postingan dihapus dari katalog`
+                                  : synced === null
+                                  ? `"${item.title}" ditandai terjual di perangkat ini`
+                                  : `"${item.title}" disembunyikan di perangkat ini, tetapi status server gagal diperbarui`
+                              );
+                            });
+                          }}
+                          className="text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          Tandai Terjual
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -2944,20 +3465,32 @@ export default function DashboardPage() {
                   />
                 </div>
                 <div className={`mt-3 text-[13px] ${muted}`}>
-                  Escrow tertahan {formatRupiah(escrowHeld)} · BCA •••• 8821
+                  {legacyHeld > 0
+                    ? `Dana tertahan dari order lama ${formatRupiah(legacyHeld)} · Saldo penjualan baru langsung tersedia`
+                    : "Saldo penjualan langsung tersedia setelah pembayaran dikonfirmasi"}
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setWithdrawOpen(true)}
-                className={`px-6 h-11 rounded-full text-[13px] font-medium inline-flex items-center gap-2 self-start sm:self-end transition-transform active:scale-95 cursor-pointer ${
-                  isDark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"
-                }`}
-              >
-                <span>Tarik Saldo</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+                <button
+                  type="button"
+                  onClick={() => setTopupOpen(true)}
+                  className="px-6 h-11 rounded-full bg-[#00a884] hover:bg-[#029676] text-white text-[13px] font-medium inline-flex items-center gap-2 transition-transform active:scale-95 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Top Up Saldo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWithdrawOpen(true)}
+                  className={`px-6 h-11 rounded-full text-[13px] font-medium inline-flex items-center gap-2 transition-transform active:scale-95 cursor-pointer ${
+                    isDark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"
+                  }`}
+                >
+                  <span>Tarik Saldo</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
             </section>
 
             {/* Interactive Activity Analytics (Zero Flicker) */}
@@ -3158,15 +3691,15 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            {/* Live 4-Stage Fund & Escrow Process Tracker */}
+            {/* Live order journey tracker */}
             <section className="ed-reveal space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <span className={`font-mono text-[10px] uppercase tracking-[0.12em] block ${muted}`}>
-                    Proses Dana &amp; Escrow
+                    Perjalanan Pesanan
                   </span>
                   <p className={`text-[12.5px] mt-1 ${muted}`}>
-                    {fundProcess.settledPct}% dana sudah cair ke saldo · {fundProcess.activeOrdersCount} pesanan masih berjalan
+                    {fundProcess.completedPct}% pesanan selesai · {fundProcess.activeOrdersCount} pesanan masih berjalan
                   </p>
                 </div>
                 <button
@@ -3185,7 +3718,7 @@ export default function DashboardPage() {
               <div className={`h-1.5 w-full rounded-full overflow-hidden ${subtleBg}`}>
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#d9432b] to-emerald-400 transition-all duration-500"
-                  style={{ width: `${Math.max(8, fundProcess.settledPct)}%` }}
+                  style={{ width: `${Math.max(8, fundProcess.completedPct)}%` }}
                 />
               </div>
 
@@ -3241,7 +3774,30 @@ export default function DashboardPage() {
               </div>
               <div className="divide-y divide-current/10">
                 {ledger.map((row) => {
-                  const pos = row.amount > 0;
+                  const pendingApproval =
+                    row.status === "PENDING" ||
+                    row.status === "PENDING_SECOND_APPROVAL";
+                  const credited = row.amount > 0 && row.status === "SETTLED";
+                  const statusLabel =
+                    row.status === "PENDING"
+                      ? "Menunggu izin Admin"
+                      : row.status === "PENDING_SECOND_APPROVAL"
+                      ? "Menunggu Admin kedua"
+                      : row.status === "REJECTED"
+                      ? "Ditolak"
+                      : row.status === "PROCESSING"
+                      ? "Diproses"
+                      : row.status === "HELD"
+                      ? "Dana ditahan"
+                      : "Selesai";
+                  const statusTone =
+                    row.status === "REJECTED"
+                      ? "text-rose-400"
+                      : pendingApproval
+                      ? "text-amber-400"
+                      : row.status === "HELD" || row.status === "PROCESSING"
+                      ? "text-sky-400"
+                      : "text-emerald-400";
                   return (
                     <div
                       key={row.id}
@@ -3256,8 +3812,16 @@ export default function DashboardPage() {
                         <span
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${subtleBg}`}
                         >
-                          {pos ? (
-                            <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-400" />
+                          {row.amount > 0 ? (
+                            <ArrowDownLeft
+                              className={`w-3.5 h-3.5 ${
+                                credited
+                                  ? "text-emerald-400"
+                                  : row.status === "REJECTED"
+                                  ? "text-rose-400"
+                                  : "text-amber-400"
+                              }`}
+                            />
                           ) : (
                             <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
                           )}
@@ -3266,15 +3830,20 @@ export default function DashboardPage() {
                           <div className="text-[14px] font-medium truncate">
                             {row.title}
                           </div>
-                          <div className={`text-[11.5px] ${muted}`}>{row.date}</div>
+                          <div className={`text-[11.5px] ${muted}`}>
+                            {row.date}
+                            <span className={`ml-2 font-medium ${statusTone}`}>
+                              {statusLabel}
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <span
                         className={`font-display text-[15px] font-medium tabular-nums shrink-0 ${
-                          pos ? "text-emerald-400" : ""
+                          credited ? "text-emerald-400" : ""
                         }`}
                       >
-                        {pos ? "+" : ""}
+                        {credited ? "+" : ""}
                         {formatRupiah(row.amount)}
                       </span>
                     </div>
@@ -3303,7 +3872,7 @@ export default function DashboardPage() {
         onOpenProduct={(item) => openProductSheet(item)}
         onToggleSave={(id, e) => toggleSave(id, e)}
         onAddToCart={(item, e) => handleAddToCart(item, e)}
-        onOpenThread={(threadId) => setActiveThreadId(threadId)}
+        onOpenThread={(threadId) => openThreadInWhatsApp(threadId)}
         onJumpOrder={(orderId) => {
           setActiveTab("transaksi");
           setTransaksiSub("pesanan");
@@ -3323,7 +3892,7 @@ export default function DashboardPage() {
           setActiveTab("beranda");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        onQuickSell={() => setSellOpen(true)}
+        onQuickSell={openSellForm}
         onQuickCart={() => setCartOpen(true)}
         onQuickWithdraw={() => setWithdrawOpen(true)}
         onQuickFavorit={() => {
@@ -3387,65 +3956,32 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              {/* Tactile Nego Slider + Harga Net Penjual + Custom Input */}
+              {/* Free-Price Negotiation Input (No Floor/Ceiling Cap) */}
               <div className={`rounded-2xl border p-4 space-y-3 ${hairline} ${subtleBg}`}>
-                <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                  <span className={muted}>Harga Net / Pas Penjual</span>
-                  <span className="font-medium tabular-nums">
-                    {formatRupiah(selectedItem.minOffer)}
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`font-mono text-[10px] uppercase tracking-[0.1em] ${muted}`}>
+                    Tawar Harga Bebas
                   </span>
-                </div>
-
-                <div className={`pt-2.5 border-t flex items-center justify-between gap-2 ${hairline}`}>
-                  <div className="flex items-center gap-2">
-                    <span className={`font-mono text-[10px] uppercase tracking-[0.1em] ${muted}`}>
-                      Tawar Harga
-                    </span>
-                    {negoSlider < selectedItem.price && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#d9432b]/15 text-[#ff6b52] font-mono text-[9.5px]">
-                        Hemat {Math.round(((selectedItem.price - negoSlider) / selectedItem.price) * 100)}%
-                      </span>
-                    )}
-                  </div>
                   <span className="font-display text-[19px] font-semibold tabular-nums">
                     {formatRupiah(negoSlider)}
                   </span>
                 </div>
 
-                <input
-                  type="range"
-                  min={Math.round(selectedItem.price * 0.55)}
-                  max={Math.round(selectedItem.price * 1.1)}
-                  step={50000}
-                  value={negoSlider}
-                  onChange={(e) => setNegoSlider(Number(e.target.value))}
-                  className="w-full accent-[#d9432b] cursor-pointer"
-                />
-
                 <div className="flex items-center gap-2">
-                  <span className={`text-[11px] shrink-0 ${muted}`}>Atau ketik (Rp)</span>
+                  <span className={`text-[12px] shrink-0 ${muted}`}>Rp</span>
                   <input
                     type="number"
-                    min={10000}
-                    step={1000}
+                    min={0}
+                    step={1}
                     value={negoSlider}
-                    onChange={(e) => setNegoSlider(Math.max(0, Number(e.target.value) || 0))}
-                    className={`flex-1 h-8 rounded-lg border px-2.5 text-[12.5px] tabular-nums focus:outline-none ${hairline} bg-transparent`}
+                    onChange={(e) => setNegoSlider(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                    placeholder="Tulis nominal bebas..."
+                    className={`flex-1 h-10 rounded-xl border px-3 text-[14px] font-medium tabular-nums focus:outline-none ${hairline} bg-transparent`}
                   />
                 </div>
 
-                <div
-                  className={`text-[11.5px] leading-relaxed rounded-xl px-3 py-2 ${
-                    negoSlider >= selectedItem.minOffer
-                      ? "bg-emerald-500/10 text-emerald-400"
-                      : "bg-amber-500/10 text-amber-300"
-                  }`}
-                >
-                  {negoSlider >= selectedItem.minOffer
-                    ? negoSlider > selectedItem.minOffer
-                      ? "Tawaran di atas harga net — bisa chat untuk sepakat harga atau langsung deal."
-                      : "Pas di harga net penjual — bisa langsung deal!"
-                    : `Di bawah harga net (${formatRupiah(selectedItem.minOffer)}) — pembeli & penjual bisa chat untuk tentukan harga kesepakatan.`}
+                <div className="text-[11.5px] leading-relaxed rounded-xl px-3 py-2 bg-[#00a884]/10 text-[#00a884]">
+                  Harga nego dan kesepakatan 100% bebas sesuai obrolan kamu &amp; penjual di ruang Chat — tidak dipatok batas minimal atau maksimal.
                 </div>
               </div>
             </div>
@@ -3492,7 +4028,7 @@ export default function DashboardPage() {
               </MagneticButton>
               <div className={`flex items-center justify-center gap-1.5 text-[11px] pt-1 ${muted}`}>
                 <Shield className="w-3 h-3" />
-                <span>Potongan flat {formatRupiah(TRANSACTION_FEE)} per transaksi · Escrow aman</span>
+                <span>Potongan flat {formatRupiah(liveTxFee)} per transaksi · Pembayaran langsung ke saldo penjual</span>
               </div>
             </div>
           </aside>
@@ -3591,102 +4127,8 @@ export default function DashboardPage() {
             </div>
 
             {/* 2-Way Negotiation & Net Price Action Bar */}
-            {activeThread.offerState === "ACCEPTED" ? (
-              <div className={`px-5 py-3.5 border-t bg-emerald-500/[0.08] space-y-3 ${hairline}`}>
-                {/* Choose Deal Fulfillment: Delivery vs Ketemuan (COD) */}
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full border border-current/12 bg-black/15">
-                  <button
-                    type="button"
-                    onClick={() => setDealMethod("delivery")}
-                    className={`h-8 rounded-full text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      dealMethod === "delivery"
-                        ? isDark
-                          ? "bg-white text-[#111214]"
-                          : "bg-[#111214] text-white"
-                        : `${muted} hover:text-current`
-                    }`}
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    <span>Delivery</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDealMethod("meetup")}
-                    className={`h-8 rounded-full text-[11.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      dealMethod === "meetup"
-                        ? isDark
-                          ? "bg-white text-[#111214]"
-                          : "bg-[#111214] text-white"
-                        : `${muted} hover:text-current`
-                    }`}
-                  >
-                    <MapPin className="w-3.5 h-3.5" />
-                    <span>Ketemuan (COD)</span>
-                  </button>
-                </div>
-
-                {dealMethod === "meetup" ? (
-                  <input
-                    type="text"
-                    value={dealMeetupPlace}
-                    onChange={(e) => setDealMeetupPlace(e.target.value)}
-                    placeholder={`Titik ketemuan (mis. Area ${activeThread.buyerCity || user.city} · 19:00)`}
-                    className={`w-full h-9 rounded-xl border px-3 text-[12px] focus:outline-none ${hairline} ${subtleBg}`}
-                  />
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                    <span className={muted}>
-                      Kurir (+pajak {formatRupiah(DELIVERY_TAX_FEE)})
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {DELIVERY_COURIERS.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setDealCourier(c)}
-                          className={`px-2.5 h-6 rounded-full border text-[10.5px] cursor-pointer transition-colors ${
-                            dealCourier === c
-                              ? "border-[#d9432b] bg-[#d9432b]/15 text-[#ff6b52] font-medium"
-                              : `${hairline} ${muted}`
-                          }`}
-                        >
-                          {c} · {COURIER_FEES[c] / 1000}rb
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-emerald-400 font-medium">
-                      {dealMethod === "meetup"
-                        ? `Ketemuan · Ongkir Rp 0 · Pajak Rp 0 · Potongan ${formatRupiah(TRANSACTION_FEE)}`
-                        : `${dealCourier} · Ongkir ${formatRupiah(COURIER_FEES[dealCourier])} + Pajak ${formatRupiah(DELIVERY_TAX_FEE)} + Potongan ${formatRupiah(TRANSACTION_FEE)}`}
-                    </div>
-                    <div className="font-display text-[16px] font-semibold tabular-nums">
-                      {formatRupiah(
-                        calculateFulfillmentTotals(
-                          dealMethod,
-                          dealCourier,
-                          1,
-                          activeThread.offerAmount
-                        ).grandTotal
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => handleCheckoutDeal(activeThread, e)}
-                    className="btn-sheen px-4 h-9 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[12px] font-medium shrink-0 cursor-pointer"
-                  >
-                    {dealMethod === "meetup" ? "Deal Ketemuan →" : "Checkout Delivery →"}
-                  </button>
-                </div>
-              </div>
-            ) : (
               <div className={`px-5 py-3 border-t space-y-2.5 ${hairline} ${subtleBg}`}>
-                {/* Role Switcher (Demo 2-Way Buyer <-> Seller) */}
+                {/* Role Switcher */}
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className={muted}>Diskusi tentukan harga:</span>
                   <div className={`inline-flex p-0.5 rounded-full border ${hairline}`}>
@@ -3720,8 +4162,8 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-1.5">
                   <input
                     type="number"
-                    min={10000}
-                    step={1000}
+                    min={0}
+                    step={1}
                     value={chatPriceInput || String(activeThread.offerAmount)}
                     onChange={(e) => setChatPriceInput(e.target.value)}
                     placeholder="Nominal (Rp)"
@@ -3737,65 +4179,34 @@ export default function DashboardPage() {
                             Number(chatPriceInput) || activeThread.netPrice
                           )
                         }
-                        className={`px-3 h-8 rounded-full border text-[11px] font-medium cursor-pointer hover:border-current ${hairline}`}
+                        className={`flex-1 h-8 rounded-full border text-[11px] font-medium cursor-pointer hover:border-current ${hairline}`}
                       >
-                        Beri Net
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          handleAcceptOffer(
-                            activeThread.id,
-                            e,
-                            Number(chatPriceInput) || activeThread.offerAmount
-                          )
-                        }
-                        className="btn-sheen flex-1 h-8 rounded-full bg-[#d9432b] text-white text-[11px] font-medium cursor-pointer"
-                      >
-                        Terima
+                        Kirim Tawar Balik
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRejectOffer(activeThread.id)}
-                        className={`px-2.5 h-8 rounded-full border text-[11px] cursor-pointer ${hairline} ${muted}`}
+                        className={`px-3 h-8 rounded-full border text-[11px] cursor-pointer ${hairline} ${muted}`}
                       >
                         Tolak
                       </button>
                     </>
                   ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleProposeChatPrice(
-                            activeThread.id,
-                            Number(chatPriceInput) || activeThread.offerAmount
-                          )
-                        }
-                        className={`flex-1 h-8 rounded-full border text-[11px] font-medium cursor-pointer hover:border-current ${hairline}`}
-                      >
-                        Usul Harga di Chat
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) =>
-                          handleAcceptOffer(
-                            activeThread.id,
-                            e,
-                            activeThread.offerState === "COUNTERED"
-                              ? activeThread.netPrice
-                              : activeThread.offerAmount
-                          )
-                        }
-                        className="btn-sheen px-3.5 h-8 rounded-full bg-[#d9432b] text-white text-[11px] font-medium cursor-pointer"
-                      >
-                        Deal
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleProposeChatPrice(
+                          activeThread.id,
+                          Number(chatPriceInput) || activeThread.offerAmount
+                        )
+                      }
+                      className={`flex-1 h-8 rounded-full border text-[11px] font-medium cursor-pointer hover:border-current ${hairline}`}
+                    >
+                      Usul Harga di Chat
+                    </button>
                   )}
                 </div>
               </div>
-            )}
 
             <form
               onSubmit={handleSendMessage}
@@ -3845,6 +4256,46 @@ export default function DashboardPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              {user.canSell === false ? (
+                <div className="mt-5 space-y-4 pb-4">
+                  <div className={`rounded-2xl border p-4 ${hairline} ${subtleBg}`}>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#d9432b]">
+                      {user.sellerPermission?.status === "PENDING"
+                        ? "IZIN BERJUALAN MENUNGGU ADMIN"
+                        : "PERLU IZIN SEBELUM MEMASANG IKLAN"}
+                    </p>
+                    <p className={`mt-2 text-[13px] leading-relaxed ${muted}`}>
+                      {user.sellerPermission?.status === "PENDING"
+                        ? "Pengajuanmu sudah terkirim. Admin perlu menyetujuinya sebelum foto dan iklan barang dikirim untuk moderasi."
+                        : "Akunmu belum mendapat izin berjualan. Ajukan izin dulu; setelah disetujui, kamu bisa memasang iklan untuk direview Admin."}
+                    </p>
+                    {user.sellerPermission?.rejection_reason && (
+                      <p className="mt-2 text-[12px] text-[#d9432b]">
+                        Catatan Admin: {user.sellerPermission.rejection_reason}
+                      </p>
+                    )}
+                  </div>
+                  {user.sellerPermission?.status === "PENDING" ? (
+                    <button
+                      type="button"
+                      disabled={sellSubmitting}
+                      onClick={() => void hydrateAllFromBackend().then(() => syncAllFromStore())}
+                      className={`w-full h-11 rounded-full border text-[13px] font-medium cursor-pointer disabled:opacity-60 ${hairline}`}
+                    >
+                      {sellSubmitting ? "Memuat status..." : "Periksa Status Izin"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={sellSubmitting}
+                      onClick={() => void handleSellerPermissionRequest()}
+                      className="w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13px] font-medium cursor-pointer disabled:opacity-60"
+                    >
+                      {sellSubmitting ? "Mengirim pengajuan..." : "Ajukan Izin Berjualan"}
+                    </button>
+                  )}
+                </div>
+              ) : (
               <form id="sell-sheet-form" onSubmit={handleCreateListing} className="mt-5 space-y-4 pb-4">
                 {/* Mandatory Photo Upload */}
                 <div ref={sellPhotoZoneRef}>
@@ -3937,7 +4388,7 @@ export default function DashboardPage() {
                         Unggah foto barang yang mau dijual
                       </p>
                       <p className={`text-[11.5px] mt-0.5 ${muted}`}>
-                        Klik atau seret foto ke sini · JPG, PNG, WEBP (maks. 5 MB)
+                        Klik atau seret foto ke sini · Foto besar otomatis dikompres (maks. 20 MB)
                       </p>
                     </div>
                   )}
@@ -3968,13 +4419,11 @@ export default function DashboardPage() {
                       }
                       className={`w-full h-11 rounded-xl border px-3 text-[13px] ${hairline} ${subtleBg}`}
                     >
-                      <option className="text-black">Elektronik</option>
-                      <option className="text-black">Fashion</option>
-                      <option className="text-black">Furnitur</option>
-                      <option className="text-black">Hobi</option>
-                      <option className="text-black">Otomotif</option>
-                      <option className="text-black">Olahraga</option>
-                      <option className="text-black">Koleksi</option>
+                      {platformMeta.categories.map((cat) => (
+                        <option key={cat.id} value={cat.name} className="text-black">
+                          {cat.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
@@ -4039,33 +4488,37 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between">
                     <span className={muted}>Potongan posting jualan</span>
                     <strong className="font-semibold text-[#d9432b] tabular-nums">
-                      -{formatRupiah(POSTING_FEE)}
+                      -{formatRupiah(livePostingFee)}
                     </strong>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className={muted}>Potongan saat terjual</span>
-                    <span className="tabular-nums">{formatRupiah(TRANSACTION_FEE)} / transaksi</span>
+                    <span className="tabular-nums">{formatRupiah(liveTxFee)} / transaksi</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className={muted}>Pajak pengiriman (Kurir)</span>
-                    <span className="tabular-nums">{formatRupiah(DELIVERY_TAX_FEE)} / transaksi</span>
+                    <span className="tabular-nums">{formatRupiah(liveDeliveryTaxFee)} / transaksi</span>
                   </div>
                   <div className={`pt-1.5 border-t flex items-center justify-between ${hairline}`}>
                     <span className={muted}>Sisa saldo setelah posting</span>
                     <span className="font-medium tabular-nums">
-                      {formatRupiah(Math.max(0, balance - POSTING_FEE))}
+                      {formatRupiah(Math.max(0, balance - livePostingFee))}
                     </span>
                   </div>
                 </div>
               </form>
+              )}
             </div>
-            <button
-              type="submit"
-              form="sell-sheet-form"
-              className="mt-4 shrink-0 w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13px] font-medium cursor-pointer"
-            >
-              Tayangkan Iklan (-{formatRupiah(POSTING_FEE)})
-            </button>
+            {user.canSell !== false && (
+              <button
+                type="submit"
+                form="sell-sheet-form"
+                disabled={sellSubmitting}
+                className="mt-4 shrink-0 w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white text-[13px] font-medium cursor-pointer disabled:cursor-wait disabled:opacity-60"
+              >
+                {sellSubmitting ? "Menyimpan ke server..." : `Tayangkan Iklan (-${formatRupiah(livePostingFee)})`}
+              </button>
+            )}
           </aside>
         </div>
       )}
@@ -4217,6 +4670,7 @@ export default function DashboardPage() {
                                   aria-label={`Hapus ${item.title}`}
                                   onClick={() => {
                                     setCart((p) => p.filter((x) => x.id !== item.id));
+                                    void syncRemoveCartToBackend(item.id);
                                     notify("Barang dihapus dari keranjang");
                                   }}
                                   className={`w-6 h-6 rounded-full border flex items-center justify-center hover:bg-[#d9432b] hover:border-[#d9432b] hover:text-white transition-colors cursor-pointer ${hairline}`}
@@ -4327,15 +4781,29 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     {cartPayment === "saldo" && (
-                      <div className={`text-[11px] flex items-center justify-between px-3 py-1.5 rounded-lg border ${hairline} ${subtleBg}`}>
+                      <div className={`text-[11px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border ${hairline} ${subtleBg}`}>
                         <span className={muted}>Saldo tersedia</span>
-                        <span
-                          className={`font-medium tabular-nums ${
-                            balance < cartGrandTotal ? "text-[#ff6b52]" : "text-emerald-400"
-                          }`}
-                        >
-                          {formatRupiah(balance)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-medium tabular-nums ${
+                              balance < cartGrandTotal ? "text-[#ff6b52]" : "text-emerald-400"
+                            }`}
+                          >
+                            {formatRupiah(balance)}
+                          </span>
+                          {balance < cartGrandTotal && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCartOpen(false);
+                                setTopupOpen(true);
+                              }}
+                              className="px-2 py-0.5 rounded-full bg-[#00a884] text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              + Top Up
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
 
@@ -4360,7 +4828,7 @@ export default function DashboardPage() {
                         <span className={muted}>
                           {dealMethod === "meetup"
                             ? "Pajak pengiriman (Ketemuan COD)"
-                            : `Pajak pengiriman (${formatRupiah(DELIVERY_TAX_FEE)} × ${selectedCartItems.length})`}
+                            : `Pajak pengiriman (${formatRupiah(liveDeliveryTaxFee)} × ${selectedCartItems.length})`}
                         </span>
                         <span className={`tabular-nums ${cartTaxTotal > 0 ? "text-amber-300" : ""}`}>
                           {cartTaxTotal === 0 ? "Rp 0" : formatRupiah(cartTaxTotal)}
@@ -4368,7 +4836,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex items-center justify-between">
                         <span className={muted}>
-                          Potongan transaksi ({formatRupiah(TRANSACTION_FEE)} ×{" "}
+                          Potongan transaksi ({formatRupiah(liveTxFee)} ×{" "}
                           {selectedCartItems.length})
                         </span>
                         <span className="tabular-nums text-[#d9432b]">
@@ -4385,7 +4853,7 @@ export default function DashboardPage() {
             {cart.length > 0 && (
               <div className="shrink-0 pt-3 mt-2 border-t border-current/10 space-y-2.5">
                 <div className="flex items-baseline justify-between">
-                  <span className={`text-[12.5px] ${muted}`}>Total Escrow</span>
+                  <span className={`text-[12.5px] ${muted}`}>Total Pembayaran</span>
                   <strong className="font-display text-[20px] tabular-nums">
                     {formatRupiah(cartGrandTotal)}
                   </strong>
@@ -4401,10 +4869,103 @@ export default function DashboardPage() {
                     ? "Pilih minimal 1 barang"
                     : dealMethod === "meetup"
                     ? `Konfirmasi Ketemuan (${selectedCartItems.length})`
-                    : `Bayar Escrow (${selectedCartItems.length} barang)`}
+                    : `Bayar (${selectedCartItems.length} barang)`}
                 </button>
               </div>
             )}
+          </aside>
+        </div>
+      )}
+
+      {/* ======================== RIGHT SLIDE-OVER: TOP UP SALDO ======================== */}
+      {topupOpen && (
+        <div
+          onClick={() => setTopupOpen(false)}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex justify-end"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-[420px] h-full border-l p-6 flex flex-col justify-between overflow-y-auto shadow-2xl animate-[viewEnter_0.28s_ease-out] ${sheetBg}`}
+          >
+            <div>
+              <div className="flex items-center justify-between pb-5 border-b border-current/10">
+                <h2 className="font-display text-[24px] font-medium">Top Up Saldo</h2>
+                <button
+                  type="button"
+                  onClick={() => setTopupOpen(false)}
+                  className={`w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer ${hairline}`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form id="topup-form" onSubmit={handleTopup} className="mt-6 space-y-5">
+                <div>
+                  <span className={`text-[12px] ${muted}`}>Saldo Saat Ini</span>
+                  <div className="font-display text-[28px] font-medium mt-0.5 tabular-nums">
+                    {formatRupiah(balance)}
+                  </div>
+                  <p className={`mt-1.5 text-[11.5px] ${muted}`}>
+                    Saldo baru bertambah setelah pengajuan disetujui Admin SECOND®.
+                  </p>
+                </div>
+                <div>
+                  <label className={`block text-[12px] mb-2 ${muted}`}>
+                    Metode Pengisian
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {["QRIS", "VA BCA", "VA Mandiri", "VA BRI", "GoPay", "DANA"].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setTopupMethod(m)}
+                        className={`h-9 rounded-xl border text-[12px] font-medium cursor-pointer transition-colors ${
+                          topupMethod === m
+                            ? "border-[#00a884] bg-[#00a884]/15 text-[#00a884]"
+                            : `${hairline} ${muted} hover:text-current`
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className={`block text-[12px] mb-1.5 ${muted}`}>
+                    Nominal Top Up (Rp)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="1000"
+                    max="500000000"
+                    step="1"
+                    value={topupAmt}
+                    onChange={(e) => setTopupAmt(e.target.value)}
+                    className={`w-full h-12 rounded-xl border px-4 text-[16px] font-medium tabular-nums ${hairline} ${subtleBg}`}
+                  />
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {[50000, 100000, 250000, 500000, 1000000].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setTopupAmt(String(v))}
+                        className={`px-3 h-7 rounded-full border text-[11px] cursor-pointer ${hairline} hover:border-[#00a884]`}
+                      >
+                        +{formatRupiah(v)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </form>
+            </div>
+            <button
+              type="submit"
+              form="topup-form"
+              disabled={topupSubmitting}
+              className="mt-6 w-full h-11 rounded-full bg-[#00a884] hover:bg-[#029676] disabled:opacity-50 text-white text-[13px] font-semibold cursor-pointer"
+            >
+              {topupSubmitting ? "Mengirim pengajuan..." : `Ajukan Top Up ${formatRupiah(Number(topupAmt) || 0)} via ${topupMethod}`}
+            </button>
           </aside>
         </div>
       )}
@@ -4417,7 +4978,7 @@ export default function DashboardPage() {
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-[400px] h-full border-l p-6 flex flex-col justify-between shadow-2xl animate-[viewEnter_0.28s_ease-out] ${sheetBg}`}
+            className={`w-full max-w-[420px] h-full border-l p-6 flex flex-col justify-between overflow-y-auto shadow-2xl animate-[viewEnter_0.28s_ease-out] ${sheetBg}`}
           >
             <div>
               <div className="flex items-center justify-between pb-5 border-b border-current/10">
@@ -4430,36 +4991,89 @@ export default function DashboardPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <form id="wd-form" onSubmit={handleWithdraw} className="mt-6 space-y-5">
+              <form id="wd-form" onSubmit={handleWithdraw} className="mt-6 space-y-4">
                 <div>
-                  <span className={`text-[12px] ${muted}`}>Tersedia</span>
-                  <div className="font-display text-[28px] font-medium mt-0.5">
+                  <span className={`text-[12px] ${muted}`}>Saldo Tersedia</span>
+                  <div className="font-display text-[28px] font-medium mt-0.5 tabular-nums">
                     {formatRupiah(balance)}
+                  </div>
+                  <p className={`mt-1.5 text-[11.5px] ${muted}`}>
+                    Dana ditahan sementara setelah pengajuan dan baru dikirim setelah disetujui Admin SECOND®.
+                  </p>
+                </div>
+                <div>
+                  <label className={`block text-[12px] mb-1.5 ${muted}`}>
+                    Bank / E-Wallet Tujuan
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["BCA", "BRI", "BNI", "Mandiri", "GoPay", "OVO", "DANA"].map((bk) => (
+                      <button
+                        key={bk}
+                        type="button"
+                        onClick={() => setWithdrawBank(bk)}
+                        className={`px-3 h-7 rounded-full border text-[11.5px] font-medium cursor-pointer transition-colors ${
+                          withdrawBank === bk
+                            ? isDark
+                              ? "bg-white text-[#111214] border-white"
+                              : "bg-[#111214] text-white border-[#111214]"
+                            : `${hairline} ${muted} hover:text-current`
+                        }`}
+                      >
+                        {bk}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3">
+                  <div>
+                    <label className={`block text-[12px] mb-1 ${muted}`}>
+                      Nomor Rekening / No. HP E-Wallet
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={withdrawAccNum}
+                      onChange={(e) => setWithdrawAccNum(e.target.value)}
+                      placeholder="Contoh: 8821049921 atau 0812..."
+                      className={`w-full h-10 rounded-xl border px-3.5 text-[13.5px] tabular-nums ${hairline} ${subtleBg}`}
+                    />
+                  </div>
+                  <div>
+                    <label className={`block text-[12px] mb-1 ${muted}`}>
+                      Nama Pemilik Rekening
+                    </label>
+                    <input
+                      type="text"
+                      value={withdrawHolder}
+                      onChange={(e) => setWithdrawHolder(e.target.value)}
+                      placeholder={user.name}
+                      className={`w-full h-10 rounded-xl border px-3.5 text-[13.5px] ${hairline} ${subtleBg}`}
+                    />
                   </div>
                 </div>
                 <div>
                   <label className={`block text-[12px] mb-1.5 ${muted}`}>
-                    Nominal ke BCA •••• 8821
+                    Nominal Tarik (Min. Rp 10.000)
                   </label>
                   <input
                     required
                     type="number"
-                    min="50000"
+                    min="10000"
                     max={balance}
-                    step="1000"
+                    step="1"
                     value={withdrawAmt}
                     onChange={(e) => setWithdrawAmt(e.target.value)}
-                    className={`w-full h-12 rounded-xl border px-4 text-[16px] font-medium ${hairline} ${subtleBg}`}
+                    className={`w-full h-12 rounded-xl border px-4 text-[16px] font-medium tabular-nums ${hairline} ${subtleBg}`}
                   />
-                  <div className="mt-2.5 flex gap-2">
-                    {[500000, 2000000, balance].map((v, i) => (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {[50000, 250000, 500000, balance].map((v, i) => (
                       <button
                         key={i}
                         type="button"
                         onClick={() => setWithdrawAmt(String(Math.min(v, balance)))}
                         className={`px-3 h-7 rounded-full border text-[11px] cursor-pointer ${hairline}`}
                       >
-                        {i === 2 ? "Semua" : formatRupiah(v)}
+                        {i === 3 ? "Semua" : formatRupiah(v)}
                       </button>
                     ))}
                   </div>
@@ -4469,15 +5083,44 @@ export default function DashboardPage() {
             <button
               type="submit"
               form="wd-form"
-              className={`w-full h-11 rounded-full text-[13px] font-medium cursor-pointer ${
+              disabled={withdrawSubmitting || balance < 10000}
+              className={`mt-6 w-full h-11 rounded-full text-[13px] font-medium disabled:opacity-50 cursor-pointer ${
                 isDark ? "bg-white text-[#111214]" : "bg-[#111214] text-white"
               }`}
             >
-              Kirim ke BCA
+              {withdrawSubmitting ? "Mengirim pengajuan..." : `Ajukan pencairan ke ${withdrawBank}`}
             </button>
           </aside>
         </div>
       )}
+
+      <UserProfileModal
+        open={profileModalOpen}
+        profile={user}
+        onClose={() => setProfileModalOpen(false)}
+        onSaved={(savedProfile: EditableUserProfile) => {
+          setUser(savedProfile);
+          try {
+            const raw = window.localStorage.getItem("bekas_user_session");
+            const existing = raw ? JSON.parse(raw) : {};
+            window.localStorage.setItem(
+              "bekas_user_session",
+              JSON.stringify({
+                ...existing,
+                name: savedProfile.name,
+                city: savedProfile.city,
+                email: savedProfile.email ?? null,
+                phone: savedProfile.phone ?? null,
+                avatar_url: savedProfile.avatarUrl ?? "",
+              })
+            );
+          } catch {
+            // Keep the dashboard session alive if local storage is unavailable.
+          }
+          emitStoreSync();
+          notify("Profil berhasil diperbarui");
+        }}
+      />
 
       {/* Minimal Floating Pill Toast */}
       {toast && (

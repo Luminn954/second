@@ -51,6 +51,7 @@ def platform_metadata(db: Session = Depends(get_db)):
                 "fee_cadence": fees["fee_cadence"],
                 "require_pre_moderation": fees["require_pre_moderation"],
             },
+            "banned_keywords": fees["banned_keywords"],
             "condition_grades": ["Seperti Baru", "Sangat Baik", "Baik", "Layak Pakai"],
             "fulfillment_methods": ["DELIVERY", "MEETUP"],
             "payment_methods": ["qris", "va", "saldo"],

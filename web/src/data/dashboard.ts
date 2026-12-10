@@ -7,6 +7,9 @@ export const DELIVERY_TAX_FEE = 10000;
 export type ListingStatus =
   | "ACTIVE"
   | "PENDING_REVIEW"
+  | "NEEDS_REVISION"
+  | "REJECTED"
+  | "TAKEDOWN"
   | "RESERVED"
   | "SOLD";
 
@@ -18,6 +21,7 @@ export interface SellerListingItem {
   netPrice: number;
   condition: ConditionGrade;
   status: ListingStatus;
+  moderationReason?: string;
   views: number;
   offersCount: number;
   negotiable: boolean;
@@ -41,19 +45,74 @@ export interface ChatMessage {
 
 export interface NegotiationThread {
   id: string;
+  listingId?: string;
   buyerName: string;
   buyerCity: string;
+  sellerName?: string;
+  sellerCity?: string;
+  myRole?: "buyer" | "seller";
   listingTitle: string;
   listingPrice: number;
   netPrice: number;
   listingImage: string;
   unread: boolean;
+  unreadCount?: number;
+  lastDateLabel?: string;
   offerAmount: number;
   offerState: OfferState;
+  lastOfferByMe?: boolean;
   messages: ChatMessage[];
 }
 
+export interface ChatCounterpartyInfo {
+  name: string;
+  city: string;
+  roleLabel: "Penjual" | "Pembeli";
+  mySenderRole: "buyer" | "seller";
+  initials: string;
+}
+
+export function getChatCounterparty(
+  thread: NegotiationThread,
+  currentUserName?: string
+): ChatCounterpartyInfo {
+  const cleanMe = (currentUserName || "").trim().toLowerCase();
+  const buyerRaw = (thread.buyerName || "").trim();
+  const sellerRaw = (thread.sellerName || "").trim();
+  const buyerLooksLikeMe =
+    buyerRaw.includes("(Kamu)") ||
+    (cleanMe.length > 0 && buyerRaw.toLowerCase() === cleanMe);
+
+  const isMeBuyer =
+    thread.myRole === "buyer" ||
+    (thread.myRole !== "seller" && buyerLooksLikeMe && sellerRaw.length > 0);
+
+  const rawName = isMeBuyer
+    ? sellerRaw || buyerRaw.replace(/\s*\(Kamu\)\s*/gi, "").trim() || "Penjual SECOND"
+    : buyerRaw.replace(/\s*\(Kamu\)\s*/gi, "").trim() || "Pembeli SECOND";
+
+  const city = isMeBuyer
+    ? thread.sellerCity || thread.buyerCity || "Indonesia"
+    : thread.buyerCity || thread.sellerCity || "Indonesia";
+
+  const parts = rawName.split(/\s+/).filter(Boolean);
+  const initials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+      : rawName.slice(0, 2).toUpperCase() || "SC";
+
+  return {
+    name: rawName,
+    city,
+    roleLabel: isMeBuyer ? "Penjual" : "Pembeli",
+    mySenderRole: isMeBuyer ? "buyer" : "seller",
+    initials,
+  };
+}
+
 export type OrderStage =
+  | "WAITING_PAYMENT"
+  | "PAID"
   | "PAID_IN_ESCROW"
   | "SHIPPED"
   | "DELIVERED"
@@ -69,6 +128,7 @@ export interface DashboardOrder {
   buyerUsername?: string;
   sellerUsername?: string;
   buyerName?: string;
+  listingId?: string;
   itemTitle: string;
   itemImage: string;
   counterparty: string;
@@ -82,7 +142,8 @@ export interface DashboardOrder {
   courier: string;
   awb: string;
   stage: OrderStage;
-  escrowStatus: "HELD" | "FROZEN" | "RELEASED";
+  escrowStatus: "NOT_USED" | "HELD" | "FROZEN" | "RELEASED";
+  settlementMode?: "DIRECT" | "LEGACY_ESCROW";
   updatedAt: string;
   autoCompleteHint: string;
 }
@@ -92,14 +153,29 @@ export interface LedgerEntry {
   date: string;
   title: string;
   orderCode: string;
-  type: "ESCROW_RELEASE" | "ESCROW_HOLD" | "PLATFORM_FEE" | "LISTING_FEE" | "PAYOUT";
+  type:
+    | "ESCROW_RELEASE"
+    | "ESCROW_HOLD"
+    | "ORDER_PAYMENT"
+    | "SALE_CREDIT"
+    | "OTHER"
+    | "PLATFORM_FEE"
+    | "LISTING_FEE"
+    | "PAYOUT"
+    | "WALLET_TOPUP";
   amount: number;
-  status: "SETTLED" | "HELD" | "PROCESSING";
+  status:
+    | "SETTLED"
+    | "HELD"
+    | "PROCESSING"
+    | "PENDING"
+    | "PENDING_SECOND_APPROVAL"
+    | "REJECTED";
 }
 
 export interface SyncEvent {
   id: string;
-  source: "APP PENGELOLA" | "COURIER WEBHOOK" | "ESCROW ENGINE";
+  source: "APP PENGELOLA" | "COURIER WEBHOOK" | "TRANSACTION ENGINE";
   title: string;
   detail: string;
   time: string;
@@ -212,27 +288,33 @@ export const INITIAL_SELLER_LISTINGS: SellerListingItem[] = [
 
 export const INITIAL_NEGOTIATIONS: NegotiationThread[] = [
   {
-    id: "neg-01",
-    buyerName: "Raka Pratama",
+    id: "neg-demo-01",
+    listingId: "lst-01",
+    buyerName: "Kamu",
     buyerCity: "Jakarta Selatan",
+    sellerName: "Rama Pratama",
+    sellerCity: "Jakarta Selatan",
+    myRole: "buyer",
     listingTitle: "Fujifilm X100V Silver + Headphone Studio",
     listingPrice: 18500000,
-    netPrice: 17500000,
+    netPrice: 16800000,
     listingImage: "/images/camera-dark.jpg",
     unread: true,
+    unreadCount: 1,
+    lastDateLabel: "Hari ini",
     offerAmount: 17400000,
     offerState: "PENDING",
     messages: [
       {
         id: "m1",
         sender: "buyer",
-        text: "Halo kak, untuk Fujifilm X100V-nya shutter count aman ya? Lensa bebas jamur?",
+        text: "Halo kak Rama, untuk Fujifilm X100V-nya shutter count aman ya? Lensa bebas jamur?",
         time: "16:42",
       },
       {
         id: "m2",
         sender: "seller",
-        text: "Aman banget kak, SC di bawah 3.200 dan selalu simpan di dry box. Lengkap dus + charger ori. Harga net saya Rp 17.500.000 ya.",
+        text: "Aman banget kak, SC di bawah 3.200 dan selalu disimpan di dry box. Lengkap kotak + pengisi daya asli. Harga pas saya Rp 17.500.000 ya.",
         time: "16:45",
         offerAmount: 17500000,
         isNetPrice: true,
@@ -240,7 +322,7 @@ export const INITIAL_NEGOTIATIONS: NegotiationThread[] = [
       {
         id: "m3",
         sender: "buyer",
-        text: "Mantap! Kalau saya tawar di Rp 17.400.000 langsung checkout escrow malam ini boleh kak?",
+        text: "Mantap! Kalau saya tawar di Rp 17.400.000 lalu bayar lewat checkout malam ini boleh kak?",
         time: "16:48",
         offerAmount: 17400000,
         offerState: "PENDING",
@@ -248,51 +330,79 @@ export const INITIAL_NEGOTIATIONS: NegotiationThread[] = [
     ],
   },
   {
-    id: "neg-02",
-    buyerName: "Sinta Wijaya",
-    buyerCity: "Surabaya",
-    listingTitle: "Kursi Lounge Mid-Century Walnut & Bouclé",
+    id: "neg-demo-02",
+    listingId: "lst-03",
+    buyerName: "Kamu",
+    buyerCity: "Jakarta Selatan",
+    sellerName: "Sinta Wijaya",
+    sellerCity: "Surabaya",
+    myRole: "buyer",
+    listingTitle: "Kursi Santai Kayu Walnut & Kain Bouclé",
     listingPrice: 4900000,
-    netPrice: 4600000,
+    netPrice: 4300000,
     listingImage: "/images/furniture-sunlit.jpg",
     unread: true,
+    unreadCount: 1,
+    lastDateLabel: "Hari ini",
     offerAmount: 4500000,
-    offerState: "PENDING",
+    offerState: "COUNTERED",
     messages: [
       {
         id: "m4",
         sender: "buyer",
-        text: "Kak, rangka walnutnya solid tanpa bunyi kan? Boleh nego ke 4,5 juta?",
+        text: "Halo kak Sinta, rangka kayu walnut kursinya kokoh tanpa goyang kan? Boleh nego ke Rp 4.400.000?",
         time: "15:10",
-        offerAmount: 4500000,
+        offerAmount: 4400000,
         offerState: "PENDING",
+      },
+      {
+        id: "m4b",
+        sender: "seller",
+        text: "Kokoh banget kak, kain bouclé juga baru di-steam clean. Di Rp 4.500.000 saya lepas, bisa ketemuan COD juga kalau cocok.",
+        time: "15:16",
+        offerAmount: 4500000,
+        offerState: "COUNTERED",
       },
     ],
   },
   {
-    id: "neg-03",
-    buyerName: "Dimas Saputra",
-    buyerCity: "Yogyakarta",
-    listingTitle: "Aluminum Turntable & Walnut Monitor",
+    id: "neg-demo-03",
+    listingId: "lst-04",
+    buyerName: "Kamu",
+    buyerCity: "Jakarta Selatan",
+    sellerName: "Dimas Saputra",
+    sellerCity: "Yogyakarta",
+    myRole: "buyer",
+    listingTitle: "Pemutar Piringan Hitam Aluminium & Speaker Walnut",
     listingPrice: 6200000,
-    netPrice: 5800000,
+    netPrice: 5600000,
     listingImage: "/images/audio-desk.jpg",
     unread: false,
+    unreadCount: 0,
+    lastDateLabel: "Kemarin",
     offerAmount: 5850000,
     offerState: "ACCEPTED",
     messages: [
       {
         id: "m5",
         sender: "buyer",
-        text: "Boleh 5,85 juta sekalian kabel RCA bawaannya kak?",
+        text: "Halo mas Dimas, pemutar vinyl & speakernya boleh Rp 5.850.000 sekalian kabel RCA bawaannya?",
         time: "11:20",
+        offerAmount: 5850000,
+        offerState: "ACCEPTED",
+      },
+      {
+        id: "m5b",
+        sender: "seller",
+        text: "Siap mas, boleh banget! Saya setujui harga Rp 5.850.000, paket nanti saya packing kayu & bubble wrap tebal.",
+        time: "11:23",
         offerAmount: 5850000,
         offerState: "ACCEPTED",
       },
       {
         id: "m6",
         sender: "system",
-        text: "Harga kesepakatan Rp 5.850.000 disetujui & terkunci 24 jam menuju checkout escrow (potongan transaksi Rp 500).",
+        text: "Harga kesepakatan Rp 5.850.000 disetujui. Lanjutkan pembayaran lewat checkout (biaya layanan Rp 500).",
         time: "11:24",
       },
     ],
@@ -315,7 +425,8 @@ export const INITIAL_ORDERS: DashboardOrder[] = [
     courier: "SiCepat REG",
     awb: "SCP-00498217402",
     stage: "DELIVERED",
-    escrowStatus: "HELD",
+    escrowStatus: "NOT_USED",
+    settlementMode: "DIRECT",
     updatedAt: "Tiba hari ini 14:15 WIB",
     autoCompleteHint: "Auto-selesai H+2 jika tidak ada komplain",
   },
@@ -333,8 +444,9 @@ export const INITIAL_ORDERS: DashboardOrder[] = [
     platformFee: TRANSACTION_FEE,
     courier: "JNE YES",
     awb: "MENUNGGU PICKUP",
-    stage: "PAID_IN_ESCROW",
-    escrowStatus: "HELD",
+    stage: "PAID",
+    escrowStatus: "NOT_USED",
+    settlementMode: "DIRECT",
     updatedAt: "Dibayar QRIS 34 menit lalu",
     autoCompleteHint: "Batas kirim penjual: 47 jam tersisa",
   },
@@ -353,7 +465,8 @@ export const INITIAL_ORDERS: DashboardOrder[] = [
     courier: "JNE Cargo",
     awb: "JNE-9910482716",
     stage: "SHIPPED",
-    escrowStatus: "HELD",
+    escrowStatus: "NOT_USED",
+    settlementMode: "DIRECT",
     updatedAt: "Transit Hub Semarang • Webhook terverifikasi",
     autoCompleteHint: "Estimasi tiba besok sore",
   },
@@ -372,9 +485,10 @@ export const INITIAL_ORDERS: DashboardOrder[] = [
     courier: "AnterAja SameDay",
     awb: "ANT-7782910455",
     stage: "COMPLETED",
-    escrowStatus: "RELEASED",
-    updatedAt: "Selesai kemarin • Dana cair ke saldo",
-    autoCompleteHint: "Escrow telah dilepas ke dompet penjual",
+    escrowStatus: "NOT_USED",
+    settlementMode: "DIRECT",
+    updatedAt: "Selesai kemarin",
+    autoCompleteHint: "Saldo penjual sudah bertambah saat pembayaran",
   },
 ];
 
@@ -382,27 +496,27 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
   {
     id: "lg-01",
     date: "07 Des • 14:15",
-    title: "Penahanan Escrow Pembelian Keyboard 65%",
+    title: "Pembayaran Keyboard 65%",
     orderCode: "SCD-2026-8841",
-    type: "ESCROW_HOLD",
+    type: "ORDER_PAYMENT",
     amount: -2950000,
-    status: "HELD",
+    status: "SETTLED",
   },
   {
     id: "lg-02",
     date: "07 Des • 13:40",
-    title: "Dana Masuk Escrow — Jaket Kulit Vintage",
+    title: "Hasil Penjualan Jaket Kulit Vintage",
     orderCode: "SCD-2026-8837",
-    type: "ESCROW_HOLD",
+    type: "SALE_CREDIT",
     amount: 2450000,
-    status: "HELD",
+    status: "SETTLED",
   },
   {
     id: "lg-03",
     date: "06 Des • 19:08",
-    title: "Pelepasan Escrow — Rangefinder Lens Kit",
+    title: "Hasil Penjualan Rangefinder Lens Kit",
     orderCode: "SCD-2026-8790",
-    type: "ESCROW_RELEASE",
+    type: "SALE_CREDIT",
     amount: 7400000,
     status: "SETTLED",
   },
@@ -454,9 +568,9 @@ export const INITIAL_SYNC_EVENTS: SyncEvent[] = [
   },
   {
     id: "se-03",
-    source: "ESCROW ENGINE",
-    title: "Stok Jaket Kulit Dikunci (PAID)",
-    detail: "Pembayaran QRIS terverifikasi; dana Rp 2.450.000 tercatat di Double-Entry Ledger.",
+    source: "TRANSACTION ENGINE",
+    title: "Pembayaran Jaket Kulit Terverifikasi",
+    detail: "Pembayaran QRIS terverifikasi; Rp 2.450.000 langsung masuk ke saldo penjual.",
     time: "13:40 WIB",
     tone: "teal",
   },

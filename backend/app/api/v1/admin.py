@@ -6,36 +6,44 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import parse_if_match_version, require_permission
 from app.core.responses import ok
-from app.db.models import Dispute, Listing, Order, Setting, User, WalletTransaction
+from app.db.models import Listing, User, WalletTransaction
 from app.db.session import get_db
 from app.schemas.admin import (
-    DisputeResolveRequest,
     KycDecisionRequest,
     ListingModerationDecisionRequest,
     PayoutDecisionRequest,
     PlatformSettingUpdateRequest,
+    SellerPermissionDecisionRequest,
     UserModerationRequest,
 )
 from app.schemas.auth import StaffCreateRequest
-from app.schemas.catalog import CategoryCreateRequest
+from app.schemas.catalog import CategoryCreateRequest, CategoryUpdateRequest
 from app.services.admin_service import (
     create_category_by_staff,
     decide_kyc,
     decide_payout_by_staff,
+    decide_seller_permission,
+    decide_topup_by_staff,
+    delete_category_by_staff,
     get_admin_dashboard,
+    get_admin_ledger,
     get_delta_sync,
+    list_admin_categories,
+    list_admin_topups,
+    list_admin_users_enriched,
     list_audit_logs,
     list_pending_kyc,
     moderate_listing,
     moderate_user_by_staff,
-    resolve_dispute_by_staff,
+    update_category_by_staff,
     update_platform_setting,
     view_kyc_detail,
 )
-from app.services.auth_service import create_staff_account, serialize_user
+from app.services.auth_service import create_staff_account
 from app.services.backup_service import create_mysql_backup
 from app.services.catalog_service import serialize_listing
-from app.services.dispute_service import serialize_dispute
+from app.services.order_service import list_late_payment_orders
+from app.services.settings_service import list_all_settings
 
 router = APIRouter(prefix="/admin", tags=["App Pengelola (Admin & Staff)"])
 
@@ -46,7 +54,13 @@ def api_admin_dashboard(
     db: Session = Depends(get_db),
 ):
     data = get_admin_dashboard(db)
-    data["viewer"] = {"id": staff.id, "username": staff.username, "role": staff.role}
+    data["viewer"] = {
+        "id": staff.id,
+        "username": staff.username,
+        "role": staff.role,
+        "full_name": staff.full_name,
+        "wallet_balance": int(staff.wallet_balance or 0),
+    }
     return ok(data)
 
 
@@ -63,7 +77,7 @@ def api_admin_listings(
     )
     if status:
         stmt = stmt.where(Listing.status == status)
-    return ok([serialize_listing(r) for r in db.execute(stmt.limit(100)).scalars().all()])
+    return ok([serialize_listing(r) for r in db.execute(stmt.limit(200)).scalars().all()])
 
 
 @router.post("/listings/{listing_id}/moderate")
@@ -79,10 +93,11 @@ def api_moderate_listing(
 
 @router.get("/kyc")
 def api_admin_list_kyc(
+    status: str | None = Query(default=None),
     _staff: User = Depends(require_permission("kyc:review")),
     db: Session = Depends(get_db),
 ):
-    return ok(list_pending_kyc(db))
+    return ok(list_pending_kyc(db, status=status))
 
 
 @router.get("/kyc/{user_id}")
@@ -104,29 +119,6 @@ def api_admin_decide_kyc(
     return ok(decide_kyc(db, staff, user_id, req))
 
 
-@router.get("/disputes")
-def api_admin_list_disputes(
-    status: str | None = Query(default=None),
-    _staff: User = Depends(require_permission("disputes:read")),
-    db: Session = Depends(get_db),
-):
-    stmt = select(Dispute).order_by(desc(Dispute.created_at))
-    if status:
-        stmt = stmt.where(Dispute.status == status)
-    return ok([serialize_dispute(r) for r in db.execute(stmt.limit(100)).scalars().all()])
-
-
-@router.post("/disputes/{dispute_id}/resolve")
-def api_admin_resolve_dispute(
-    dispute_id: str,
-    req: DisputeResolveRequest,
-    if_match: int | None = Depends(parse_if_match_version),
-    staff: User = Depends(require_permission("disputes:resolve")),
-    db: Session = Depends(get_db),
-):
-    return ok(resolve_dispute_by_staff(db, staff, dispute_id, req, if_match_version=if_match))
-
-
 @router.get("/payouts")
 def api_admin_list_payouts(
     status: str | None = Query(default=None),
@@ -140,19 +132,26 @@ def api_admin_list_payouts(
     )
     if status:
         stmt = stmt.where(WalletTransaction.status == status)
-    rows = db.execute(stmt.limit(100)).scalars().all()
+    rows = db.execute(stmt.limit(150)).scalars().all()
+    users = {u.id: u for u in db.execute(select(User)).scalars().all()}
     return ok(
         [
             {
                 "id": p.id,
+                "order_code": p.order_code,
                 "seller_id": p.user_id,
+                "seller_name": users[p.user_id].full_name if p.user_id in users else p.user_id,
                 "amount": abs(p.amount),
                 "status": p.status,
+                "description": p.description,
                 "bank_info": p.bank_info_json,
                 "maker_staff_id": p.maker_staff_id,
+                "maker_name": users[p.maker_staff_id].full_name if p.maker_staff_id and p.maker_staff_id in users else None,
                 "checker_staff_id": p.checker_staff_id,
+                "checker_name": users[p.checker_staff_id].full_name if p.checker_staff_id and p.checker_staff_id in users else None,
                 "version": p.version,
                 "created_at": p.created_at.isoformat() + "Z",
+                "updated_at": p.updated_at.isoformat() + "Z",
             }
             for p in rows
         ]
@@ -170,21 +169,32 @@ def api_admin_decide_payout(
     return ok(decide_payout_by_staff(db, staff, payout_id, req, if_match_version=if_match))
 
 
+@router.get("/topups")
+def api_admin_list_topups(
+    status: str | None = Query(default=None),
+    _staff: User = Depends(require_permission("finance:read")),
+    db: Session = Depends(get_db),
+):
+    return ok(list_admin_topups(db, status=status))
+
+
+@router.post("/topups/{topup_id}/decide")
+def api_admin_decide_topup(
+    topup_id: str,
+    req: PayoutDecisionRequest,
+    if_match: int | None = Depends(parse_if_match_version),
+    staff: User = Depends(require_permission("payouts:approve")),
+    db: Session = Depends(get_db),
+):
+    return ok(decide_topup_by_staff(db, staff, topup_id, req, if_match_version=if_match))
+
+
 @router.get("/ledger/reconciliation")
 def api_admin_reconciliation(
     _staff: User = Depends(require_permission("finance:read")),
     db: Session = Depends(get_db),
 ):
-    late_orders = (
-        db.execute(
-            select(Order)
-            .where(Order.payment_status == "LATE_PAID_NEEDS_REFUND")
-            .order_by(desc(Order.updated_at))
-            .limit(50)
-        )
-        .scalars()
-        .all()
-    )
+    late_orders = list_late_payment_orders(db)[:50]
     return ok(
         {
             "late_paid_needs_refund": [
@@ -201,13 +211,22 @@ def api_admin_reconciliation(
     )
 
 
+@router.get("/ledger")
+def api_admin_ledger(
+    tx_type: str | None = Query(default=None),
+    limit: int = Query(default=150, ge=1, le=300),
+    _staff: User = Depends(require_permission("finance:read")),
+    db: Session = Depends(get_db),
+):
+    return ok(get_admin_ledger(db, tx_type=tx_type, limit=limit))
+
+
 @router.get("/users")
 def api_admin_list_users(
     _staff: User = Depends(require_permission("users:moderate")),
     db: Session = Depends(get_db),
 ):
-    rows = db.execute(select(User).order_by(desc(User.created_at)).limit(100)).scalars().all()
-    return ok([serialize_user(u) for u in rows])
+    return ok(list_admin_users_enriched(db))
 
 
 @router.post("/users/{user_id}/moderate")
@@ -220,6 +239,24 @@ def api_admin_moderate_user(
     return ok(moderate_user_by_staff(db, staff, user_id, req))
 
 
+@router.post("/users/{user_id}/seller-permission")
+def api_admin_decide_seller_permission(
+    user_id: str,
+    req: SellerPermissionDecisionRequest,
+    staff: User = Depends(require_permission("users:moderate")),
+    db: Session = Depends(get_db),
+):
+    return ok(decide_seller_permission(db, staff, user_id, req))
+
+
+@router.get("/categories")
+def api_admin_list_categories(
+    _staff: User = Depends(require_permission("dashboard:read")),
+    db: Session = Depends(get_db),
+):
+    return ok(list_admin_categories(db))
+
+
 @router.post("/categories", status_code=201)
 def api_admin_create_category(
     req: CategoryCreateRequest,
@@ -229,13 +266,31 @@ def api_admin_create_category(
     return ok(create_category_by_staff(db, staff, req))
 
 
+@router.patch("/categories/{category_id}")
+def api_admin_update_category(
+    category_id: str,
+    req: CategoryUpdateRequest,
+    staff: User = Depends(require_permission("categories:manage")),
+    db: Session = Depends(get_db),
+):
+    return ok(update_category_by_staff(db, staff, category_id, req))
+
+
+@router.delete("/categories/{category_id}")
+def api_admin_delete_category(
+    category_id: str,
+    staff: User = Depends(require_permission("categories:manage")),
+    db: Session = Depends(get_db),
+):
+    return ok(delete_category_by_staff(db, staff, category_id))
+
+
 @router.get("/settings")
 def api_admin_list_settings(
     _staff: User = Depends(require_permission("settings:manage")),
     db: Session = Depends(get_db),
 ):
-    rows = db.execute(select(Setting)).scalars().all()
-    return ok([{"key": r.setting_key, "value": r.setting_value_json, "description": r.description} for r in rows])
+    return ok(list_all_settings(db))
 
 
 @router.put("/settings/{key}")

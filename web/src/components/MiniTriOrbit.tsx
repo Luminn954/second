@@ -281,7 +281,7 @@ export default function MiniTriOrbit({ theme }: MiniTriOrbitProps) {
           theme === "dark" ? "text-white/40" : "text-[#111214]/50"
         }`}
       >
-        BUY • NEGO • ESCROW
+        BUY • NEGO • PAY
       </span>
     </div>
   );

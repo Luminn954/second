@@ -20,7 +20,7 @@ import {
   calculateFulfillmentTotals,
   getOrderJourneySteps,
 } from "@/lib/cartStorage";
-import { checkoutItemsToStore } from "@/lib/appStore";
+import { checkoutItemsToStore, getLivePlatformFees } from "@/lib/appStore";
 
 interface CartDrawerProps {
   open: boolean;
@@ -58,6 +58,7 @@ export default function CartDrawer({
   onCheckoutSelected,
 }: CartDrawerProps) {
   const [method, setMethod] = useState<"delivery" | "meetup">("delivery");
+  const liveFees = getLivePlatformFees();
   const [courier, setCourier] = useState<CartCourier>("J&T");
   const [meetupPlace, setMeetupPlace] = useState("");
   const [payment, setPayment] = useState<CartPaymentMethod>("qris");
@@ -208,7 +209,7 @@ export default function CartDrawer({
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300">
                   {receipt.method === "meetup"
                     ? "DEAL KETEMUAN TERJADWAL"
-                    : "PESANAN ESCROW DIBUAT"}
+                    : "PEMBAYARAN BERHASIL"}
                 </span>
                 <h3 className="text-[22px] font-medium tracking-[-0.02em]">
                   Checkout berhasil!
@@ -221,7 +222,7 @@ export default function CartDrawer({
                   ({receipt.payLabel}) ·{" "}
                   {receipt.method === "meetup"
                     ? `Ketemuan di ${receipt.detail} · Pajak pengiriman Rp 0`
-                    : `Delivery via ${receipt.detail} (termasuk pajak pengiriman ${formatRupiah(DELIVERY_TAX_FEE)} / transaksi)`}
+                    : `Delivery via ${receipt.detail} (termasuk pajak pengiriman ${formatRupiah(liveFees.delivery_tax_fee)} / transaksi)`}
                   .
                 </p>
                 {receipt.codes.length > 0 && (
@@ -238,7 +239,8 @@ export default function CartDrawer({
                     </p>
                   <div className="grid grid-cols-4 gap-1.5 text-[10px]">
                     {getOrderJourneySteps({
-                      stage: receipt.method === "meetup" ? "DELIVERED" : "PAID_IN_ESCROW",
+                      stage: receipt.method === "meetup" ? "DELIVERED" : "PAID",
+                      settlementMode: "DIRECT",
                       fulfillmentMethod: receipt.method,
                       courier: receipt.detail,
                       meetupLocation: receipt.detail,
@@ -510,7 +512,7 @@ export default function CartDrawer({
                     <span className="text-white/55">
                       {method === "meetup"
                         ? "Pajak pengiriman (Ketemuan COD)"
-                        : `Pajak pengiriman (${formatRupiah(DELIVERY_TAX_FEE)} × ${selectedItems.length})`}
+                        : `Pajak pengiriman (${formatRupiah(liveFees.delivery_tax_fee)} × ${selectedItems.length})`}
                     </span>
                     <span className={`tabular-nums ${taxTotal > 0 ? "text-amber-300" : ""}`}>
                       {taxTotal === 0 ? "Rp 0" : formatRupiah(taxTotal)}
@@ -518,7 +520,7 @@ export default function CartDrawer({
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-white/55">
-                      Potongan transaksi ({formatRupiah(TRANSACTION_FEE)} ×{" "}
+                      Potongan transaksi ({formatRupiah(liveFees.transaction_fee)} ×{" "}
                       {selectedItems.length})
                     </span>
                     <span className="tabular-nums text-[#ff6b52]">
@@ -535,7 +537,7 @@ export default function CartDrawer({
         {items.length > 0 && !receipt && (
           <div className="shrink-0 pt-3 mt-2 border-t border-white/10 space-y-2.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-[12.5px] text-white/60">Total Escrow</span>
+              <span className="text-[12.5px] text-white/60">Total Pembayaran</span>
               <strong className="font-display text-[20px] tabular-nums">
                 {formatRupiah(grandTotal)}
               </strong>
@@ -553,7 +555,7 @@ export default function CartDrawer({
                 ? `Masuk untuk Checkout (${selectedItems.length} barang)`
                 : method === "meetup"
                 ? `Konfirmasi Ketemuan (${selectedItems.length})`
-                : `Bayar Escrow (${selectedItems.length} barang)`}
+                : `Bayar (${selectedItems.length} barang)`}
             </button>
           </div>
         )}

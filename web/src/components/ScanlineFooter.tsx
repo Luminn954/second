@@ -257,8 +257,8 @@ export default function ScanlineFooter({
               TENTANG &amp; DUKUNGAN
             </div>
             <div className="max-w-[260px] text-white/70 leading-[1.55]">
-              Platform jual beli barang bekas terkurasi dengan rekening bersama,
-              chat nego, serta pilihan kurir dan ketemuan langsung.
+              Platform jual beli barang bekas terkurasi dengan pembayaran yang
+              menambah saldo penjual, chat nego, serta pilihan kurir dan ketemuan.
             </div>
           </div>
 

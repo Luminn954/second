@@ -261,7 +261,7 @@ export default function AdaptiveHeader({
 
         {/* Bottom metadata */}
         <div className="pt-4 border-t border-black/10 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between font-mono text-[10px] tracking-[0.08em] uppercase text-[#111214]/55">
-          <span>WEB PENGGUNA • REKENING BERSAMA</span>
+          <span>WEB PENGGUNA • JUAL BELI TERHUBUNG</span>
           <span className="text-[#d9432b]">TERHUBUNG APP PENGELOLA</span>
         </div>
       </aside>

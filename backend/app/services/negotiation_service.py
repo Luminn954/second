@@ -4,18 +4,43 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import desc, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from app.core.security import utcnow
 from app.db.base import new_id
-from app.db.models import ChatMessage, Conversation, Listing, User
+from app.db.models import Conversation, Listing, User
+from app.services.catalog_service import seller_can_sell
 from app.schemas.negotiations import (
     ConversationStartRequest,
     MessageCreateRequest,
     OfferActionRequest,
 )
+from app.services.bot_service import ensure_buyer_bot_engagement_for_seller, maybe_append_bot_reply
 from app.services.outbox_service import record_event
+
+
+def _make_message(
+    *,
+    sender_role: str,
+    body: str,
+    sender_user_id: str | None = None,
+    offer_amount: int | None = None,
+    offer_state: str | None = None,
+    is_net_price: bool = False,
+) -> dict[str, Any]:
+    now = utcnow()
+    return {
+        "id": new_id("msg"),
+        "sender": sender_role,
+        "sender_user_id": sender_user_id,
+        "text": body,
+        "offerAmount": offer_amount,
+        "offerState": offer_state,
+        "isNetPrice": is_net_price,
+        "time": now.strftime("%H:%M"),
+        "created_at": now.isoformat() + "Z",
+    }
 
 
 def _serialize_conversation(db: Session, conv: Conversation, current_user_id: str) -> dict[str, Any]:
@@ -37,48 +62,45 @@ def _serialize_conversation(db: Session, conv: Conversation, current_user_id: st
         "buyerCity": buyer.city if buyer else "",
         "seller_id": conv.seller_id,
         "sellerName": seller.full_name if seller else "",
+        "sellerCity": seller.city if seller else "",
+        "myRole": "buyer" if current_user_id == conv.buyer_id else "seller",
         "unread": unread_count > 0,
         "unread_count": unread_count,
-        "offer_id": conv.id if conv.latest_offer_amount else None,
-        "offerAmount": conv.latest_offer_amount or (listing.price if listing else 0),
+        "offer_id": conv.id if conv.latest_offer_amount is not None else conv.id,
+        "offerAmount": conv.latest_offer_amount if conv.latest_offer_amount is not None else (listing.price if listing else 0),
         "offerState": conv.latest_offer_status,
+        "lastOfferByMe": conv.latest_offer_by_user_id == current_user_id,
         "offer_expires_at": conv.offer_expires_at.isoformat() + "Z" if conv.offer_expires_at else None,
-        "messages": [
-            {
-                "id": m.id,
-                "sender": m.sender_role,
-                "sender_user_id": m.sender_user_id,
-                "text": m.body,
-                "offerAmount": m.offer_amount,
-                "offerState": m.offer_state,
-                "isNetPrice": m.is_net_price,
-                "time": m.created_at.strftime("%H:%M"),
-                "created_at": m.created_at.isoformat() + "Z",
-            }
-            for m in conv.messages
-        ],
+        "messages": list(conv.messages_json or []),
         "last_message_at": conv.last_message_at.isoformat() + "Z",
     }
 
 
 def start_or_get_conversation(db: Session, buyer: User, req: ConversationStartRequest) -> dict[str, Any]:
     listing = db.get(Listing, req.listing_id)
-    if listing is None or listing.status != "ACTIVE":
-        raise NotFoundError("Listing tidak tersedia untuk chat/nego.", code="LISTING_UNAVAILABLE")
+    if listing is None or listing.status != "ACTIVE" or not seller_can_sell(listing.seller):
+        raise NotFoundError("Barang tidak tersedia untuk chat/nego.", code="LISTING_UNAVAILABLE")
     if listing.seller_id == buyer.id:
         raise ValidationAppError("Penjual tidak dapat menawar barang sendiri.", code="SELF_OFFER_FORBIDDEN")
 
     conv = db.execute(
         select(Conversation)
-        .options(joinedload(Conversation.messages))
         .where(
             Conversation.listing_id == listing.id,
             Conversation.buyer_id == buyer.id,
             Conversation.seller_id == listing.seller_id,
         )
-    ).unique().scalar_one_or_none()
+        .with_for_update()
+    ).scalar_one_or_none()
 
+    messages: list[dict[str, Any]]
     if conv is None:
+        messages = [
+            _make_message(
+                sender_role="system",
+                body="Setelah kesepakatan harga tercapai, lanjutkan pembayaran lewat checkout SECOND. Saldo penjual bertambah setelah pembayaran terkonfirmasi.",
+            )
+        ]
         conv = Conversation(
             id=new_id("neg"),
             listing_id=listing.id,
@@ -86,31 +108,22 @@ def start_or_get_conversation(db: Session, buyer: User, req: ConversationStartRe
             seller_id=listing.seller_id,
             last_message_at=utcnow(),
             seller_unread_count=1,
+            messages_json=messages,
         )
         db.add(conv)
         db.flush()
-        db.add(
-            ChatMessage(
-                id=new_id("msg"),
-                conversation_id=conv.id,
-                sender_role="system",
-                body="Demi keamanan, seluruh transaksi dan pembayaran wajib melalui Escrow SECOND.",
-            )
-        )
+    else:
+        messages = list(conv.messages_json or [])
 
     if req.offer_amount is not None:
-        if not listing.negotiable:
-            raise ValidationAppError("Listing ini harga pas (tidak bisa nego).", code="NOT_NEGOTIABLE")
         conv.latest_offer_amount = req.offer_amount
         conv.latest_offer_status = "PENDING"
         conv.latest_offer_by_user_id = buyer.id
         conv.offer_listing_version = listing.version
         listing.offers_count += 1
 
-    db.add(
-        ChatMessage(
-            id=new_id("msg"),
-            conversation_id=conv.id,
+    messages.append(
+        _make_message(
             sender_role="buyer",
             sender_user_id=buyer.id,
             body=req.message.strip(),
@@ -118,6 +131,7 @@ def start_or_get_conversation(db: Session, buyer: User, req: ConversationStartRe
             offer_state="PENDING" if req.offer_amount is not None else None,
         )
     )
+    conv.messages_json = list(messages)
     conv.last_message_at = utcnow()
     conv.seller_unread_count += 1
 
@@ -126,31 +140,38 @@ def start_or_get_conversation(db: Session, buyer: User, req: ConversationStartRe
         actor_id=buyer.id,
         actor_role=buyer.role,
         action="CONVERSATION_MESSAGE",
-        entity_type="conversation",
+        entity_type="chat_nego",
         entity_id=conv.id,
         metadata={"listing_id": listing.id, "offer_amount": req.offer_amount},
         channel=f"user:{listing.seller_id}",
+    )
+    maybe_append_bot_reply(
+        db,
+        conv,
+        listing,
+        buyer,
+        req.message.strip(),
+        req.offer_amount,
+        allow_offer_mutation=False,
     )
     db.commit()
     return get_conversation(db, buyer.id, conv.id)
 
 
 def list_user_conversations(db: Session, user_id: str) -> list[dict[str, Any]]:
+    ensure_buyer_bot_engagement_for_seller(db, user_id)
     rows = db.execute(
         select(Conversation)
-        .options(joinedload(Conversation.messages))
         .where(or_(Conversation.buyer_id == user_id, Conversation.seller_id == user_id))
         .order_by(desc(Conversation.last_message_at))
-    ).unique().scalars().all()
+    ).scalars().all()
     return [_serialize_conversation(db, c, user_id) for c in rows]
 
 
 def get_conversation(db: Session, user_id: str, conversation_id: str) -> dict[str, Any]:
     conv = db.execute(
-        select(Conversation)
-        .options(joinedload(Conversation.messages))
-        .where(Conversation.id == conversation_id)
-    ).unique().scalar_one_or_none()
+        select(Conversation).where(Conversation.id == conversation_id)
+    ).scalar_one_or_none()
     if conv is None:
         raise NotFoundError("Percakapan tidak ditemukan.", code="CONVERSATION_NOT_FOUND")
     if user_id not in (conv.buyer_id, conv.seller_id):
@@ -173,14 +194,22 @@ def post_message(db: Session, user: User, conversation_id: str, req: MessageCrea
     if user.id not in (conv.buyer_id, conv.seller_id):
         raise ForbiddenError("Anda tidak memiliki akses ke percakapan ini.", code="CONVERSATION_FORBIDDEN")
 
+    from app.services.settings_service import get_fee_config
+
+    body_lower = req.body.strip().lower()
+    for word in get_fee_config(db)["banned_keywords"]:
+        if word and word.lower() in body_lower:
+            raise ValidationAppError(
+                f"Pesan mengandung kata terlarang ('{word}'). Hapus kata tersebut sebelum mengirim.",
+                code="BANNED_CONTENT",
+            )
+
     sender_role = "buyer" if user.id == conv.buyer_id else "seller"
     listing = db.get(Listing, conv.listing_id)
     offer_state = None
     if req.offer_amount is not None:
         if listing is None or listing.status != "ACTIVE":
-            raise ConflictError("Listing sudah tidak aktif untuk penawaran baru.", code="LISTING_INACTIVE")
-        if not listing.negotiable and sender_role == "buyer":
-            raise ValidationAppError("Listing ini tidak menerima penawaran.", code="NOT_NEGOTIABLE")
+            raise ConflictError("Barang sudah tidak aktif untuk penawaran baru.", code="LISTING_INACTIVE")
         offer_state = "COUNTERED" if sender_role == "seller" else "PENDING"
         conv.latest_offer_amount = req.offer_amount
         conv.latest_offer_status = offer_state
@@ -188,10 +217,9 @@ def post_message(db: Session, user: User, conversation_id: str, req: MessageCrea
         conv.offer_listing_version = listing.version
         listing.offers_count += 1
 
-    db.add(
-        ChatMessage(
-            id=new_id("msg"),
-            conversation_id=conv.id,
+    messages = list(conv.messages_json or [])
+    messages.append(
+        _make_message(
             sender_role=sender_role,
             sender_user_id=user.id,
             body=req.body.strip(),
@@ -200,6 +228,7 @@ def post_message(db: Session, user: User, conversation_id: str, req: MessageCrea
             is_net_price=req.is_net_price,
         )
     )
+    conv.messages_json = list(messages)
     conv.last_message_at = utcnow()
     other_id = conv.seller_id if sender_role == "buyer" else conv.buyer_id
     if sender_role == "buyer":
@@ -212,10 +241,20 @@ def post_message(db: Session, user: User, conversation_id: str, req: MessageCrea
         actor_id=user.id,
         actor_role=user.role,
         action="CONVERSATION_MESSAGE",
-        entity_type="conversation",
+        entity_type="chat_nego",
         entity_id=conv.id,
         channel=f"user:{other_id}",
     )
+    if listing is not None:
+        maybe_append_bot_reply(
+            db,
+            conv,
+            listing,
+            user,
+            req.body.strip(),
+            req.offer_amount,
+            allow_offer_mutation=True,
+        )
     db.commit()
     return get_conversation(db, user.id, conv.id)
 
@@ -224,14 +263,26 @@ def respond_to_offer(db: Session, user: User, conversation_id: str, req: OfferAc
     conv = db.execute(
         select(Conversation).where(Conversation.id == conversation_id).with_for_update()
     ).scalar_one_or_none()
-    if conv is None or conv.latest_offer_amount is None:
-        raise NotFoundError("Penawaran tidak ditemukan.", code="OFFER_NOT_FOUND")
+    if conv is None:
+        raise NotFoundError("Percakapan penawaran tidak ditemukan.", code="OFFER_NOT_FOUND")
     if user.id not in (conv.buyer_id, conv.seller_id):
         raise ForbiddenError("Akses penawaran ditolak.", code="OFFER_FORBIDDEN")
-    if conv.latest_offer_by_user_id == user.id:
-        raise ForbiddenError("Anda tidak dapat menyetujui/menolak tawaran Anda sendiri.", code="SELF_OFFER_ACTION")
-    if conv.latest_offer_status not in ("PENDING", "COUNTERED"):
-        raise ConflictError(f"Penawaran sudah berstatus {conv.latest_offer_status}.", code="OFFER_FINALIZED")
+
+    has_existing_offer = conv.latest_offer_amount is not None and conv.latest_offer_status in ("PENDING", "COUNTERED")
+    if req.action == "ACCEPT":
+        # Allow agreeing freely on any custom agreed_amount (even from a plain chat with no prior offer),
+        # while still blocking self-accepting one's own pending offer without counter-agreement.
+        if has_existing_offer and conv.latest_offer_by_user_id == user.id and req.agreed_amount is None:
+            raise ForbiddenError("Anda tidak dapat menyetujui tawaran Anda sendiri sebelum disepakati lawan bicara.", code="SELF_OFFER_ACTION")
+        if conv.latest_offer_amount is None and req.agreed_amount is None:
+            raise ValidationAppError("Masukkan nominal kesepakatan (bebas mulai Rp 0).", code="AGREED_AMOUNT_REQUIRED")
+    elif req.action == "REJECT":
+        if conv.latest_offer_amount is None:
+            raise NotFoundError("Penawaran tidak ditemukan.", code="OFFER_NOT_FOUND")
+        if conv.latest_offer_by_user_id == user.id:
+            raise ForbiddenError("Anda tidak dapat menolak tawaran Anda sendiri.", code="SELF_OFFER_ACTION")
+        if conv.latest_offer_status not in ("PENDING", "COUNTERED"):
+            raise ConflictError(f"Penawaran sudah berstatus {conv.latest_offer_status}.", code="OFFER_FINALIZED")
 
     listing = db.get(Listing, conv.listing_id)
     if listing is None or listing.status != "ACTIVE":
@@ -240,26 +291,25 @@ def respond_to_offer(db: Session, user: User, conversation_id: str, req: OfferAc
         raise ConflictError("Barang sudah terjual atau tidak aktif.", code="OFFER_ITEM_SOLD")
 
     now = utcnow()
+    messages = list(conv.messages_json or [])
     if req.action == "ACCEPT":
+        final_amount = req.agreed_amount if req.agreed_amount is not None else int(conv.latest_offer_amount or 0)
+        conv.latest_offer_amount = final_amount
         conv.latest_offer_status = "ACCEPTED"
         conv.offer_expires_at = now + timedelta(hours=24)
         conv.offer_listing_version = listing.version
-        db.add(
-            ChatMessage(
-                id=new_id("msg"),
-                conversation_id=conv.id,
+        messages.append(
+            _make_message(
                 sender_role="system",
-                body=f"Harga kesepakatan Rp {conv.latest_offer_amount:,} disetujui & berlaku 24 jam menuju checkout escrow.",
+                body=f"Deal! Harga kesepakatan Rp {conv.latest_offer_amount:,} disetujui sesuai obrolan (bebas tanpa patokan harga).",
                 offer_amount=conv.latest_offer_amount,
                 offer_state="ACCEPTED",
             )
         )
     elif req.action == "REJECT":
         conv.latest_offer_status = "REJECTED"
-        db.add(
-            ChatMessage(
-                id=new_id("msg"),
-                conversation_id=conv.id,
+        messages.append(
+            _make_message(
                 sender_role="system",
                 body=req.message or f"Penawaran Rp {conv.latest_offer_amount:,} ditolak.",
                 offer_amount=conv.latest_offer_amount,
@@ -274,10 +324,8 @@ def respond_to_offer(db: Session, user: User, conversation_id: str, req: OfferAc
         conv.latest_offer_by_user_id = user.id
         conv.offer_listing_version = listing.version
         sender_role = "seller" if user.id == conv.seller_id else "buyer"
-        db.add(
-            ChatMessage(
-                id=new_id("msg"),
-                conversation_id=conv.id,
+        messages.append(
+            _make_message(
                 sender_role=sender_role,
                 sender_user_id=user.id,
                 body=req.message or f"Tawar balik di Rp {req.counter_amount:,}.",
@@ -286,13 +334,19 @@ def respond_to_offer(db: Session, user: User, conversation_id: str, req: OfferAc
             )
         )
 
+    conv.messages_json = list(messages)
+    conv.last_message_at = now
     other_id = conv.buyer_id if user.id == conv.seller_id else conv.seller_id
+    if other_id == conv.buyer_id:
+        conv.buyer_unread_count += 1
+    else:
+        conv.seller_unread_count += 1
     record_event(
         db,
         actor_id=user.id,
         actor_role=user.role,
         action=f"OFFER_{conv.latest_offer_status}",
-        entity_type="conversation",
+        entity_type="chat_nego",
         entity_id=conv.id,
         channel=f"user:{other_id}",
     )

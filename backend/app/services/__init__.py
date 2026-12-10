@@ -1,1 +1,1 @@
-"""Domain services implementing SECOND business rules, double-entry escrow, and RBAC."""
+"""Domain services implementing SECOND business rules, wallet accounting, and RBAC."""

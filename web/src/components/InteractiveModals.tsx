@@ -23,12 +23,21 @@ import {
 } from "@/data/marketplace";
 import {
   DashboardTarget,
+  STORE_SYNC_EVENT,
+  StoredUserSession,
   checkoutItemsToStore,
+  findBannedKeyword,
+  getLivePlatformFees,
   processAndCompressPhotoFile,
   publishListingToStore,
   readBalance,
+  readUserSession,
   upsertNegoThreadInStore,
 } from "@/lib/appStore";
+import {
+  hydrateUserDataFromBackend,
+  requestSellerPermissionToBackend,
+} from "@/lib/backendSync";
 import {
   COURIER_FEES,
   CartCourier,
@@ -166,7 +175,11 @@ export function NegoModal({
   const [threadId, setThreadId] = useState<string | null>(null);
   const [orderCode, setOrderCode] = useState<string | null>(null);
   const [checkoutErr, setCheckoutErr] = useState<string | null>(null);
+  const [chatBannedErr, setChatBannedErr] = useState<string | null>(null);
   const dialogRef = useDialogAccessibility(Boolean(listing), onClose);
+  const liveFees = getLivePlatformFees();
+  const liveTxFee = liveFees.transaction_fee;
+  const liveDeliveryTaxFee = liveFees.delivery_tax_fee;
 
   useEffect(() => {
     if (listing) {
@@ -201,38 +214,19 @@ export function NegoModal({
   };
 
   const handleSubmitOffer = () => {
-    if (offerAmount === listing.minOffer) {
-      const agreedMsgs: { sender: "buyer" | "seller"; text: string }[] = [
-        {
-          sender: "buyer",
-          text: `Halo kak, saya ambil pas di harga net ${formatRupiah(offerAmount)}.`,
-        },
-        {
-          sender: "seller",
-          text: `Siap kak! Harga pas ${formatRupiah(offerAmount)} disepakati dan siap checkout escrow.`,
-        },
-      ];
-      setChatMsgs(agreedMsgs);
-      persistChat(agreedMsgs, offerAmount, "ACCEPTED");
-      setStatus("accepted");
-      return;
-    }
-    const rel =
-      offerAmount < listing.minOffer
-        ? `di bawah harga net (${formatRupiah(listing.minOffer)})`
-        : `di atas harga net (${formatRupiah(listing.minOffer)})`;
+    const cleanAmt = Math.max(0, Math.round(offerAmount || 0));
     const nextMsgs: { sender: "buyer" | "seller"; text: string }[] = [
       {
         sender: "buyer",
-        text: `Halo kak, boleh nego di ${formatRupiah(offerAmount)}?`,
+        text: `Halo kak, boleh nego di ${formatRupiah(cleanAmt)}?`,
       },
       {
         sender: "seller",
-        text: `Harga net / pas saya di ${formatRupiah(listing.minOffer)} ya kak. Karena tawaran ${rel}, yuk kita obrolin & tentukan harga sepakat di chat ini!`,
+        text: `Halo kak! Tawaran ${formatRupiah(cleanAmt)} sudah masuk — yuk kita obrolin bebas & sepakati harga terbaik di chat ini.`,
       },
     ];
     setChatMsgs(nextMsgs);
-    persistChat(nextMsgs, offerAmount, offerAmount < listing.minOffer ? "COUNTERED" : "PENDING");
+    persistChat(nextMsgs, cleanAmt, "PENDING");
     setStatus("chatting");
   };
 
@@ -240,6 +234,12 @@ export function NegoModal({
     e.preventDefault();
     if (!chatDraft.trim()) return;
     const msg = chatDraft.trim();
+    const banned = findBannedKeyword(msg);
+    if (banned) {
+      setChatBannedErr(`Pesan diblokir karena mengandung kata terlarang ("${banned}") sesuai aturan Admin.`);
+      return;
+    }
+    setChatBannedErr(null);
     const numMatch = msg.replace(/\./g, "").match(/\d{5,}/);
     const nextPrice = numMatch ? Number(numMatch[0]) : offerAmount;
     if (numMatch) setOfferAmount(nextPrice);
@@ -248,7 +248,7 @@ export function NegoModal({
       { sender: "buyer", text: msg },
       {
         sender: "seller",
-        text: `Oke kak, kalau sepakat di ${formatRupiah(nextPrice)} + potongan transaksi ${formatRupiah(TRANSACTION_FEE)}, saya kunci harganya sekarang ya!`,
+        text: `Oke kak, kalau sepakat di ${formatRupiah(nextPrice)} + potongan transaksi ${formatRupiah(liveTxFee)}, saya kunci harganya sekarang ya!`,
       },
     ];
     setChatMsgs(nextMsgs);
@@ -281,7 +281,7 @@ export function NegoModal({
     setOrderCode(res.orders[0]?.code || null);
     setStatus("reserved");
     onDealComplete?.(
-      `"${listing.title}" terjual (${res.orders[0]?.code || "Escrow"}) • postingan dihapus`
+      `"${listing.title}" terjual (${res.orders[0]?.code || "Transaksi"}) • postingan dihapus`
     );
   };
 
@@ -374,7 +374,7 @@ export function NegoModal({
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/8 font-mono text-[10px] uppercase tracking-[0.08em] text-white/85">
               <ShieldCheck className="w-3.5 h-3.5 text-[#ff4b2f]" />
-              POTONGAN {formatRupiah(TRANSACTION_FEE)} · PAJAK KURIR {formatRupiah(DELIVERY_TAX_FEE)}
+              POTONGAN {formatRupiah(liveTxFee)} · PAJAK KURIR {formatRupiah(liveDeliveryTaxFee)}
             </span>
           </div>
 
@@ -385,7 +385,7 @@ export function NegoModal({
             <p>{listing.conditionNotes}</p>
           </div>
 
-          {/* Interactive Offer / Chat / Escrow State */}
+          {/* Interactive offer / chat / payment state */}
           {status === "reserved" ? (
             <div className="rounded-xl bg-emerald-500/12 border border-emerald-400/30 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 text-emerald-300 font-mono text-[11px] uppercase tracking-[0.1em]">
@@ -393,7 +393,7 @@ export function NegoModal({
                   <CheckCircle2 className="w-4 h-4" />
                   {fulfillment === "meetup"
                     ? "DEAL KETEMUAN (COD) TERJADWAL"
-                    : "PESANAN ESCROW TERCATAT"}
+                    : "PEMBAYARAN BERHASIL"}
                 </span>
                 {orderCode && <span>{orderCode}</span>}
               </div>
@@ -404,11 +404,11 @@ export function NegoModal({
                 </strong>{" "}
                 + potongan transaksi{" "}
                 <strong className="text-white">
-                  {formatRupiah(TRANSACTION_FEE)}
+                  {formatRupiah(liveTxFee)}
                 </strong>{" "}
                 {fulfillment === "meetup"
                   ? `(Ongkir Rp 0 · Pajak Rp 0) · Total ${formatRupiah(activeTotals.grandTotal)} · Ketemuan di ${meetupPlace.trim() || `Area ${listing.city}`}`
-                  : `+ ongkir ${courier} (${formatRupiah(COURIER_FEES[courier])}) + pajak pengiriman (${formatRupiah(DELIVERY_TAX_FEE)}) = Total ${formatRupiah(activeTotals.grandTotal)} · Tercatat ke Transaksi & Dompet`}
+                  : `+ ongkir ${courier} (${formatRupiah(COURIER_FEES[courier])}) + pajak pengiriman (${formatRupiah(liveDeliveryTaxFee)}) = Total ${formatRupiah(activeTotals.grandTotal)} · Tercatat ke Transaksi & Dompet`}
                 . Postingan barang ini otomatis dihapus karena sudah terjual.
               </p>
               <div className="rounded-lg border border-white/10 bg-black/25 p-3 space-y-2">
@@ -420,7 +420,8 @@ export function NegoModal({
                 </p>
                 <div className="grid grid-cols-4 gap-2 text-[10.5px]">
                   {getOrderJourneySteps({
-                    stage: fulfillment === "meetup" ? "DELIVERED" : "PAID_IN_ESCROW",
+                    stage: fulfillment === "meetup" ? "DELIVERED" : "PAID",
+                    settlementMode: "DIRECT",
                     fulfillmentMethod: fulfillment,
                     courier,
                     meetupLocation: meetupPlace.trim() || `Area ${listing.city}`,
@@ -466,24 +467,31 @@ export function NegoModal({
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.1em] text-white/60">
-                <span>TAWAR HARGA (NET PENJUAL: {formatRupiah(listing.minOffer)})</span>
+                <span>TAWAR HARGA BEBAS (TIDAK DIPATOK)</span>
                 <span className="text-white text-xs tabular-nums">
                   {formatRupiah(offerAmount)}
                 </span>
               </div>
-              <input
-                type="range"
-                aria-label="Harga penawaran simulasi"
-                min={Math.round(listing.price * 0.55)}
-                max={Math.round(listing.price * 1.1)}
-                step={50000}
-                value={offerAmount}
-                onChange={(e) => {
-                  setOfferAmount(Number(e.target.value));
-                  if (status === "accepted") setStatus("idle");
-                }}
-                className="w-full accent-[#d9432b] cursor-pointer"
-              />
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] text-white/55 shrink-0">Rp</span>
+                <input
+                  type="number"
+                  aria-label="Nominal tawaran bebas"
+                  min={0}
+                  step={1}
+                  value={offerAmount}
+                  onChange={(e) => {
+                    const nextVal = Math.max(0, Math.round(Number(e.target.value) || 0));
+                    setOfferAmount(nextVal);
+                    if (status === "accepted") setStatus("idle");
+                  }}
+                  placeholder="Tulis nominal bebas..."
+                  className="flex-1 h-10 rounded-xl bg-black/40 border border-white/15 px-3.5 text-[14px] font-medium tabular-nums text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                />
+              </div>
+              <p className="text-[11px] text-white/50">
+                Bebas ajukan &amp; sepakati harga berapa pun bersama penjual lewat obrolan.
+              </p>
 
               {status === "chatting" && (
                 <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">
@@ -571,8 +579,7 @@ export function NegoModal({
                         onClick={() => {
                           onClose();
                           onOpenDashboardTarget({
-                            tab: "transaksi",
-                            txSub: "nego",
+                            tab: "chat",
                             threadId,
                           });
                         }}
@@ -580,6 +587,11 @@ export function NegoModal({
                       >
                         Lanjut di Dashboard Chat →
                       </button>
+                    )}
+                    {chatBannedErr && (
+                      <p className="w-full text-[11px] text-[#ff6b52] font-medium mt-1">
+                        {chatBannedErr}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -589,9 +601,9 @@ export function NegoModal({
                 <div className="space-y-2.5">
                   <div className="text-[12.5px] text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-lg px-3.5 py-2.5">
                     Harga sepakat <strong>{formatRupiah(offerAmount)}</strong> siap diproses (+ potongan transaksi{" "}
-                    <strong>{formatRupiah(TRANSACTION_FEE)}</strong>
+                    <strong>{formatRupiah(liveTxFee)}</strong>
                     {fulfillment === "delivery"
-                      ? ` + ongkir ${courier} ${formatRupiah(COURIER_FEES[courier])} + pajak pengiriman ${formatRupiah(DELIVERY_TAX_FEE)}`
+                      ? ` + ongkir ${courier} ${formatRupiah(COURIER_FEES[courier])} + pajak pengiriman ${formatRupiah(liveDeliveryTaxFee)}`
                       : " · bebas pajak pengiriman"}
                     ). Pilih cara deal:
                   </div>
@@ -632,7 +644,7 @@ export function NegoModal({
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] pt-0.5">
                       <span className="text-white/55">
-                        Kurir (+pajak {formatRupiah(DELIVERY_TAX_FEE)})
+                        Kurir (+pajak {formatRupiah(liveDeliveryTaxFee)})
                       </span>
                       <div className="flex flex-wrap gap-1">
                         {DELIVERY_COURIERS.map((c) => (
@@ -794,14 +806,41 @@ export function SellModal({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [publishedBalance, setPublishedBalance] = useState<number | null>(null);
+  const [publishedStatus, setPublishedStatus] = useState<string | null>(null);
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [session, setSession] = useState<StoredUserSession | null>(null);
+  const [storeName, setStoreName] = useState("");
+  const [sellReason, setSellReason] = useState("");
+  const [requestingPerm, setRequestingPerm] = useState(false);
+  const [permMessage, setPermMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoZoneRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const syncSession = () => {
+      const curr = readUserSession();
+      setSession(curr);
+      if (curr && !storeName) {
+        setStoreName(curr.sellerPermission?.store_name || curr.name || "");
+      }
+    };
+    syncSession();
+    void hydrateUserDataFromBackend().then(() => syncSession());
+    window.addEventListener(STORE_SYNC_EVENT, syncSession);
+    return () => window.removeEventListener(STORE_SYNC_EVENT, syncSession);
+  }, [open, storeName]);
+
   const liveBalance = open ? readBalance() : 0;
+  const liveFees = getLivePlatformFees();
+  const livePostingFee = liveFees.posting_fee;
+  const liveTxFee = liveFees.transaction_fee;
+  const liveDeliveryTaxFee = liveFees.delivery_tax_fee;
 
   const resetAndClose = () => {
+    if (publishing) return;
     setSubmitted(false);
     setTitle("");
     setPhotoData(null);
@@ -809,13 +848,38 @@ export function SellModal({
     setPhotoError(null);
     setSubmitError(null);
     setPublishedBalance(null);
+    setPublishedStatus(null);
     setIsDraggingPhoto(false);
+    setPermMessage(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     onClose();
   };
   const dialogRef = useDialogAccessibility(open, resetAndClose);
 
   if (!open) return null;
+
+  const canSell = session ? session.canSell !== false : false;
+  const permStatus = session?.sellerPermission?.status || "NONE";
+  const bannedTitleWord = findBannedKeyword(title);
+
+  const handleRequestSellerPermission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (requestingPerm) return;
+    setRequestingPerm(true);
+    setPermMessage(null);
+    const res = await requestSellerPermissionToBackend({
+      store_name: storeName.trim() || session?.name || "Toko Preloved",
+      reason: sellReason.trim() || "Ingin berjualan barang preloved di SECOND®",
+      city: session?.city,
+    });
+    setRequestingPerm(false);
+    if (!res.ok) {
+      setPermMessage(res.error || "Gagal mengirim pengajuan izin berjualan.");
+      return;
+    }
+    setSession(readUserSession());
+    setPermMessage("Pengajuan izin berjualan berhasil dikirim ke Admin SECOND®.");
+  };
 
   const processPhotoFile = async (file: File | undefined | null) => {
     if (!file) return;
@@ -832,30 +896,39 @@ export function SellModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (publishing) return;
     if (!photoData) {
       setPhotoError("Foto barang wajib diunggah sebelum menayangkan iklan.");
       photoZoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const res = publishListingToStore({
-      title: title.trim() || "Barang Preloved",
-      category,
-      condition,
-      price: Number(price) || 2500000,
-      netPrice: Number(netPrice) || Math.round((Number(price) || 2500000) * 0.9),
-      negotiable,
-      photo: photoData,
-    });
-    if (!res.ok) {
-      setSubmitError(res.error);
-      return;
-    }
+    setPublishing(true);
     setSubmitError(null);
-    setPublishedBalance(res.balance);
-    setSubmitted(true);
-    onPublished?.(res.listing.title);
+    try {
+      const res = await publishListingToStore({
+        title: title.trim() || "Barang Preloved",
+        category,
+        condition,
+        price: Number(price) || 2500000,
+        netPrice: Number(netPrice) || Math.round((Number(price) || 2500000) * 0.9),
+        negotiable,
+        photo: photoData,
+      });
+      if (!res.ok) {
+        setSubmitError(res.error);
+        return;
+      }
+      setPublishedBalance(res.balance);
+      setPublishedStatus(res.listing.status);
+      setSubmitted(true);
+      onPublished?.(res.listing.title);
+    } catch {
+      setSubmitError("Iklan belum tersimpan ke database. Periksa koneksi server lalu coba lagi.");
+    } finally {
+      setPublishing(false);
+    }
   };
 
   return (
@@ -894,7 +967,116 @@ export function SellModal({
           </button>
         </div>
 
-        {submitted ? (
+        {!session ? (
+          <div className="py-6 text-center space-y-3">
+            <div className="w-11 h-11 rounded-full bg-[#111214] text-white flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5 text-[#ff4b2f]" />
+            </div>
+            <h4 className="text-[20px] font-medium tracking-[-0.02em]">
+              Masuk dulu untuk berjualan
+            </h4>
+            <p className="text-[13px] text-[#111214]/70 max-w-sm mx-auto">
+              Untuk memasang iklan dan meminta izin berjualan ke Admin SECOND®, silakan masuk ke akun Anda terlebih dahulu.
+            </p>
+            <div className="pt-1 flex justify-center gap-2">
+              <a
+                href="/login"
+                className="px-5 py-2.5 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] text-white font-mono text-[11px] tracking-[0.08em] uppercase"
+              >
+                MASUK AKUN →
+              </a>
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="px-5 py-2.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer"
+              >
+                TUTUP
+              </button>
+            </div>
+          </div>
+        ) : !canSell ? (
+          <div className="mt-5 space-y-4">
+            <div className="rounded-xl border border-black/12 bg-white/80 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#d9432b]">
+                  {permStatus === "PENDING"
+                    ? "MENUNGGU PERSETUJUAN ADMIN"
+                    : permStatus === "REJECTED" || permStatus === "REVOKED"
+                    ? "IZIN BERJUALAN BELUM AKTIF"
+                    : "WAJIB IZIN ADMIN SEBELUM JUALAN"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#111214] text-white font-mono text-[9px] uppercase tracking-[0.08em]">
+                  @{session.username}
+                </span>
+              </div>
+              <p className="text-[13px] text-[#111214]/80 leading-relaxed">
+                {permStatus === "PENDING"
+                  ? "Pengajuan izin berjualan Anda sudah masuk ke App Pengelola Admin SECOND®. Begitu Admin menyetujui, form jualan akan langsung terbuka otomatis."
+                  : "Setiap akun Web yang ingin berjualan harus mendapat persetujuan Admin SECOND® terlebih dahulu."}
+              </p>
+              {(permStatus === "REJECTED" || permStatus === "REVOKED") &&
+                session.sellerPermission?.rejection_reason && (
+                  <p className="text-[12px] text-[#d9432b] font-medium">
+                    Catatan Admin: {session.sellerPermission.rejection_reason}
+                  </p>
+                )}
+            </div>
+
+            {permMessage && (
+              <p className="text-[12.5px] font-medium text-[#111214] bg-white/90 border border-black/10 rounded-xl px-3.5 py-2.5">
+                {permMessage}
+              </p>
+            )}
+
+            {permStatus === "PENDING" ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => void hydrateUserDataFromBackend().then(() => setSession(readUserSession()))}
+                  className="px-5 py-2.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer"
+                >
+                  CEK STATUS IZIN
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleRequestSellerPermission} className="space-y-3.5">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1">
+                    Nama Lapak / Penjual
+                  </label>
+                  <input
+                    type="text"
+                    value={storeName}
+                    onChange={(e) => setStoreName(e.target.value)}
+                    placeholder="contoh: Toko Kamera Jakarta"
+                    required
+                    className="w-full h-10 px-3.5 rounded-xl bg-white border border-black/15 text-[13.5px] outline-none focus:border-[#111214]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.1em] text-[#111214]/65 mb-1">
+                    Barang yang ingin dijual
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={sellReason}
+                    onChange={(e) => setSellReason(e.target.value)}
+                    placeholder="Contoh: Kamera mirrorless & aksesoris preloved terawat"
+                    required
+                    className="w-full p-3 rounded-xl bg-white border border-black/15 text-[13.5px] outline-none focus:border-[#111214]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={requestingPerm}
+                  className="w-full h-11 rounded-full bg-[#d9432b] hover:bg-[#ff4b2f] disabled:opacity-60 text-white font-mono text-[11px] tracking-[0.08em] uppercase cursor-pointer"
+                >
+                  {requestingPerm ? "MENGIRIM PENGAJUAN..." : "MINTA IZIN BERJUALAN KE ADMIN"}
+                </button>
+              </form>
+            )}
+          </div>
+        ) : submitted ? (
           <div className="py-6 text-center space-y-4">
             {photoData && (
               <div className="relative mx-auto w-full max-w-[260px] aspect-[16/10] rounded-xl overflow-hidden border border-black/12 shadow-sm">
@@ -913,17 +1095,23 @@ export function SellModal({
             </div>
             <div className="space-y-1.5">
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#d9432b]">
-                AKTIF DI KATALOG &amp; TOKO SAYA
+                {publishedStatus === "PENDING_REVIEW"
+                  ? "TERSIMPAN · MENUNGGU MODERASI"
+                  : "TERSIMPAN DI TOKO &amp; KATALOG"}
               </span>
               <h4 className="text-[22px] tracking-[-0.02em] font-medium">
-                Iklan resmi ditayangkan!
+                {publishedStatus === "PENDING_REVIEW"
+                  ? "Iklan menunggu persetujuan Admin"
+                  : "Iklan resmi ditayangkan!"}
               </h4>
               <p className="text-[13px] text-[#111214]/70 max-w-sm mx-auto">
                 <strong>{title || "Barang Preloved"}</strong> (
                 {formatRupiah(Number(price) || 0)} · Net{" "}
                 {formatRupiah(negotiable ? Number(netPrice) || 0 : Number(price) || 0)}
-                ) sudah tayang di Landing Page, Beranda, &amp; Toko Saya. Potongan{" "}
-                <strong>{formatRupiah(POSTING_FEE)}</strong> sudah dicatat di Dompet
+                ) {publishedStatus === "PENDING_REVIEW"
+                  ? "sudah tersimpan dan menunggu ditinjau Admin."
+                  : "sudah tayang di Landing Page, Beranda, &amp; Toko Saya."} Potongan{" "}
+                <strong>{formatRupiah(livePostingFee)}</strong> sudah dicatat di Dompet
                 {publishedBalance !== null
                   ? ` (sisa saldo ${formatRupiah(publishedBalance)})`
                   : ""}
@@ -1045,7 +1233,7 @@ export function SellModal({
                     Unggah foto barang yang mau dijual
                   </p>
                   <p className="text-[11.5px] text-[#111214]/60 mt-0.5">
-                    Klik pilih file atau seret foto ke sini · JPG, PNG, WEBP (maks. 5 MB)
+                    Klik pilih file atau seret foto ke sini · Foto besar otomatis dikompres (maks. 20 MB)
                   </p>
                 </div>
               )}
@@ -1070,8 +1258,17 @@ export function SellModal({
                 placeholder="Contoh: Sony WH-1000XM5 Mulus Lengkap Dus"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg bg-white border border-black/12 px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[#111214]"
+                className={`w-full rounded-lg bg-white border px-3.5 py-2.5 text-[14px] focus:outline-none ${
+                  bannedTitleWord
+                    ? "border-[#d9432b] focus:border-[#d9432b]"
+                    : "border-black/12 focus:border-[#111214]"
+                }`}
               />
+              {bannedTitleWord && (
+                <p role="alert" className="mt-1.5 text-[11.5px] font-medium text-[#d9432b]">
+                  Judul mengandung kata terlarang (&ldquo;{bannedTitleWord}&rdquo;) sesuai aturan Admin SECOND®.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1181,20 +1378,20 @@ export function SellModal({
             <div className="rounded-xl bg-white/80 border border-black/10 px-3.5 py-2.5 text-[12px] space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-[#111214]/65">Potongan posting jualan</span>
-                <strong className="text-[#d9432b] tabular-nums">{formatRupiah(POSTING_FEE)}</strong>
+                <strong className="text-[#d9432b] tabular-nums">{formatRupiah(livePostingFee)}</strong>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#111214]/65">Potongan setiap transaksi</span>
-                <strong className="tabular-nums">{formatRupiah(TRANSACTION_FEE)}</strong>
+                <strong className="tabular-nums">{formatRupiah(liveTxFee)}</strong>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#111214]/65">Pajak pengiriman (Kurir)</span>
-                <strong className="tabular-nums">{formatRupiah(DELIVERY_TAX_FEE)}</strong>
+                <strong className="tabular-nums">{formatRupiah(liveDeliveryTaxFee)}</strong>
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-black/8">
                 <span className="text-[#111214]/65">Sisa saldo Dompet setelah tayang</span>
                 <strong className="tabular-nums">
-                  {formatRupiah(Math.max(0, liveBalance - POSTING_FEE))}
+                  {formatRupiah(Math.max(0, liveBalance - livePostingFee))}
                 </strong>
               </div>
             </div>
@@ -1206,9 +1403,12 @@ export function SellModal({
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.1em] uppercase hover:bg-[#d9432b] transition-colors cursor-pointer"
+              disabled={Boolean(bannedTitleWord) || publishing}
+              className="w-full py-3.5 rounded-full bg-[#111214] text-white font-mono text-[11px] tracking-[0.1em] uppercase hover:bg-[#d9432b] disabled:opacity-45 disabled:hover:bg-[#111214] transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
-              TAYANGKAN IKLAN (-{formatRupiah(POSTING_FEE)}) →
+              {publishing
+                ? "MENYIMPAN IKLAN..."
+                : `TAYANGKAN IKLAN (-${formatRupiah(livePostingFee)}) →`}
             </button>
           </form>
         )}

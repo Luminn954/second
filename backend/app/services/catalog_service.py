@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationAppError
 from app.db.base import new_id
-from app.db.models import Category, Listing, SavedListing, User, WalletTransaction
+from app.db.models import CartItem, Category, Listing, User, WalletTransaction
 from app.schemas.catalog import (
     ListingCreateRequest,
     ListingPhotoInput,
@@ -17,6 +17,10 @@ from app.schemas.catalog import (
 )
 from app.services.outbox_service import record_event
 from app.services.settings_service import get_fee_config
+
+
+def seller_can_sell(seller: User | None) -> bool:
+    return bool(seller and seller.status == "ACTIVE" and seller.verified_kyc)
 
 
 def _slugify(text: str) -> str:
@@ -100,7 +104,12 @@ def list_public_catalog(
     stmt = (
         select(Listing)
         .options(joinedload(Listing.category), joinedload(Listing.seller))
-        .where(Listing.status == "ACTIVE", Listing.stock_qty >= 1)
+        .where(
+            Listing.status == "ACTIVE",
+            Listing.stock_qty >= 1,
+            Listing.seller.has(User.status == "ACTIVE"),
+            Listing.seller.has(User.verified_kyc.is_(True)),
+        )
     )
     if q:
         like = f"%{q.strip()}%"
@@ -146,7 +155,12 @@ def get_public_listing(db: Session, listing_id: str, *, increment_views: bool = 
         .options(joinedload(Listing.category), joinedload(Listing.seller))
         .where(Listing.id == listing_id)
     ).scalar_one_or_none()
-    if listing is None or listing.status in ("TAKEDOWN", "REJECTED", "DRAFT"):
+    if (
+        listing is None
+        or listing.status != "ACTIVE"
+        or listing.stock_qty < 1
+        or not seller_can_sell(listing.seller)
+    ):
         raise NotFoundError("Listing tidak ditemukan.", code="LISTING_NOT_FOUND")
     if increment_views:
         listing.views_count += 1
@@ -201,6 +215,11 @@ def _normalize_photos(photos: list[ListingPhotoInput | str]) -> list[dict[str, A
 def create_listing(db: Session, seller: User, req: ListingCreateRequest) -> dict[str, Any]:
     if seller.status != "ACTIVE":
         raise ForbiddenError("Akun tidak diizinkan memasang iklan.", code="ACCOUNT_RESTRICTED")
+    if not seller.verified_kyc:
+        raise ForbiddenError(
+            "Akun belum mendapat izin berjualan dari Admin. Ajukan izin berjualan terlebih dahulu.",
+            code="SELLER_PERMISSION_REQUIRED",
+        )
 
     photos = _normalize_photos(req.photos)
     fees = get_fee_config(db)
@@ -249,17 +268,27 @@ def create_listing(db: Session, seller: User, req: ListingCreateRequest) -> dict
     db.flush()
 
     if posting_fee > 0:
+        from app.services.payout_service import credit_admin_pocket
+
+        post_code = f"POST-{listing.id[-6:].upper()}"
         seller_locked.wallet_balance -= posting_fee
         db.add(
             WalletTransaction(
                 id=new_id("wtx"),
                 user_id=seller.id,
-                order_code=f"POST-{listing.id[-6:].upper()}",
+                order_code=post_code,
                 tx_type="LISTING_FEE",
                 amount=-posting_fee,
                 status="SETTLED",
                 description=f"Potongan Posting Iklan — {listing.title}",
             )
+        )
+        credit_admin_pocket(
+            db,
+            amount=posting_fee,
+            order_code=post_code,
+            description=f"Potongan pasang iklan Web — {listing.title}",
+            actor_id=seller.id,
         )
 
     record_event(
@@ -271,7 +300,7 @@ def create_listing(db: Session, seller: User, req: ListingCreateRequest) -> dict
         entity_id=listing.id,
         detail=f"Listing '{listing.title}' dibuat ({initial_status})",
         metadata={"status": initial_status, "title": listing.title},
-        channel="staff" if initial_status == "PENDING_REVIEW" else "public",
+        channel=["staff"] if initial_status == "PENDING_REVIEW" else ["public", "staff"],
     )
     db.commit()
     return get_seller_listing_detail(db, seller.id, listing.id)
@@ -290,7 +319,55 @@ def get_seller_listing_detail(db: Session, seller_id: str, listing_id: str) -> d
     return serialize_listing(listing)
 
 
+def mark_listing_sold(db: Session, seller: User, listing_id: str) -> dict[str, Any]:
+    if seller.status != "ACTIVE":
+        raise ForbiddenError("Akun tidak diizinkan mengubah iklan.", code="ACCOUNT_RESTRICTED")
+    listing = db.execute(
+        select(Listing).where(Listing.id == listing_id).with_for_update()
+    ).scalar_one_or_none()
+    if listing is None:
+        raise NotFoundError("Listing tidak ditemukan.", code="LISTING_NOT_FOUND")
+    if listing.seller_id != seller.id:
+        raise ForbiddenError("Anda bukan pemilik listing ini.", code="NOT_LISTING_OWNER")
+    if listing.status == "SOLD":
+        return serialize_listing(listing)
+    if listing.status == "RESERVED":
+        raise ConflictError(
+            "Listing sedang menunggu pembayaran pembeli.", code="LISTING_RESERVED"
+        )
+
+    listing.status = "SOLD"
+    listing.stock_qty = 0
+    listing.reserved_until = None
+    listing.reserved_by_user_id = None
+    listing.version += 1
+    for cart_item in db.execute(
+        select(CartItem).where(CartItem.listing_id == listing.id)
+    ).scalars():
+        db.delete(cart_item)
+
+    record_event(
+        db,
+        actor_id=seller.id,
+        actor_role=seller.role,
+        action="CATALOG_ITEM_SOLD",
+        entity_type="listing",
+        entity_id=listing.id,
+        detail=f"Postingan '{listing.title}' ditandai terjual dan dihapus dari katalog.",
+        channel="public",
+    )
+    db.commit()
+    return get_seller_listing_detail(db, seller.id, listing.id)
+
+
 def update_listing(db: Session, seller: User, listing_id: str, req: ListingUpdateRequest) -> dict[str, Any]:
+    if seller.status != "ACTIVE":
+        raise ForbiddenError("Akun tidak diizinkan mengubah iklan.", code="ACCOUNT_RESTRICTED")
+    if not seller.verified_kyc:
+        raise ForbiddenError(
+            "Akun belum mendapat izin berjualan dari Admin.",
+            code="SELLER_PERMISSION_REQUIRED",
+        )
     listing = db.execute(
         select(Listing).where(Listing.id == listing_id).with_for_update()
     ).scalar_one_or_none()
@@ -339,6 +416,13 @@ def update_listing(db: Session, seller: User, listing_id: str, req: ListingUpdat
         high_risk = True
 
     fees = get_fee_config(db)
+    combined_updated = f"{listing.title} {listing.summary} {listing.condition_notes}".lower()
+    for word in fees["banned_keywords"]:
+        if word and word.lower() in combined_updated:
+            raise ValidationAppError(
+                f"Iklan mengandung kata terlarang ('{word}'). Hapus kata tersebut sebelum menyimpan.",
+                code="BANNED_CONTENT",
+            )
     if high_risk and fees["require_pre_moderation"] and listing.status in ("ACTIVE", "NEEDS_REVISION"):
         listing.status = "PENDING_REVIEW"
 
@@ -347,32 +431,74 @@ def update_listing(db: Session, seller: User, listing_id: str, req: ListingUpdat
     return get_seller_listing_detail(db, seller.id, listing.id)
 
 
+def activate_listing_dev_by_seller(db: Session, seller: User, listing_id: str) -> dict[str, Any]:
+    """DEV-ONLY: allows seller to immediately publish a PENDING_REVIEW listing into live public catalog."""
+    if not seller_can_sell(seller):
+        raise ForbiddenError(
+            "Akun belum aktif dan memiliki izin berjualan.",
+            code="SELLER_PERMISSION_REQUIRED",
+        )
+    listing = db.execute(
+        select(Listing).where(Listing.id == listing_id).with_for_update()
+    ).scalar_one_or_none()
+    if listing is None:
+        raise NotFoundError("Barang tidak ditemukan.", code="LISTING_NOT_FOUND")
+    if listing.seller_id != seller.id:
+        raise ForbiddenError("Anda hanya dapat mengaktifkan barang milik sendiri.", code="LISTING_FORBIDDEN")
+    if listing.status in ("PENDING_REVIEW", "DRAFT", "NEEDS_REVISION"):
+        listing.status = "ACTIVE"
+        listing.version += 1
+        record_event(
+            db,
+            actor_id=seller.id,
+            actor_role=seller.role,
+            action="LISTING_PUBLISHED",
+            entity_type="listing",
+            entity_id=listing.id,
+            detail=f"Iklan '{listing.title}' tayang di katalog publik.",
+            channel=["public", "staff"],
+        )
+        db.commit()
+    return get_seller_listing_detail(db, seller.id, listing.id)
+
+
 def toggle_saved_listing(db: Session, user_id: str, listing_id: str) -> dict[str, Any]:
     if db.get(Listing, listing_id) is None:
         raise NotFoundError("Listing tidak ditemukan.", code="LISTING_NOT_FOUND")
-    existing = db.execute(
-        select(SavedListing).where(
-            SavedListing.user_id == user_id, SavedListing.listing_id == listing_id
-        )
-    ).scalar_one_or_none()
-    if existing:
-        db.delete(existing)
+    user = db.execute(select(User).where(User.id == user_id).with_for_update()).scalar_one_or_none()
+    if user is None:
+        raise NotFoundError("Pengguna tidak ditemukan.", code="USER_NOT_FOUND")
+    current = [str(item) for item in (user.saved_listing_ids_json or [])]
+    if listing_id in current:
+        updated = [item for item in current if item != listing_id]
         saved = False
     else:
-        db.add(SavedListing(user_id=user_id, listing_id=listing_id))
+        updated = [listing_id, *current]
         saved = True
+    user.saved_listing_ids_json = updated
     db.commit()
     return {"listing_id": listing_id, "saved": saved}
 
 
 def list_saved_listings(db: Session, user_id: str) -> list[dict[str, Any]]:
+    user = db.get(User, user_id)
+    if user is None:
+        return []
+    saved_ids = [str(item) for item in (user.saved_listing_ids_json or [])]
+    if not saved_ids:
+        return []
     rows = db.execute(
         select(Listing)
-        .join(SavedListing, SavedListing.listing_id == Listing.id)
         .options(joinedload(Listing.category), joinedload(Listing.seller))
-        .where(SavedListing.user_id == user_id, Listing.status == "ACTIVE")
-        .order_by(desc(SavedListing.created_at))
+        .where(
+            Listing.id.in_(saved_ids),
+            Listing.status == "ACTIVE",
+            Listing.seller.has(User.status == "ACTIVE"),
+            Listing.seller.has(User.verified_kyc.is_(True)),
+        )
     ).scalars().all()
+    order_map = {lid: idx for idx, lid in enumerate(saved_ids)}
+    rows.sort(key=lambda r: order_map.get(r.id, len(saved_ids)))
     return [serialize_listing(r) for r in rows]
 
 

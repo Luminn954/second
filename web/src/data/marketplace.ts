@@ -11,7 +11,8 @@ export type ListingCategory =
   | "Hobi"
   | "Otomotif"
   | "Olahraga"
-  | "Koleksi";
+  | "Koleksi"
+  | (string & {});
 
 export interface MarketplaceListing {
   id: string;
@@ -279,12 +280,12 @@ export const ECOSYSTEM_PILLARS: EcosystemPillar[] = [
     side: "left",
   },
   {
-    id: "escrow-guard",
+    id: "direct-seller-payment",
     index: "02",
-    title: "Rekening Bersama (Rekber)",
-    subtitle: "DANA AMAN TERPANTAU",
+    title: "Saldo Penjual Langsung",
+    subtitle: "PEMBAYARAN TERCATAT",
     description:
-      "Dana pembayaran ditahan aman di rekening bersama hingga barang diterima sesuai deskripsi. Biaya transaksi transparan Rp 500 per barang, lengkap dengan alur retur dan pengembalian dana.",
+      "Setelah pembayaran terkonfirmasi, nilai penjualan langsung masuk ke saldo penjual. Biaya transaksi tercatat transparan dan riwayat pembayaran tersedia di dompet.",
     side: "right",
   },
   {
@@ -330,8 +331,8 @@ export const USER_STORIES: UserStory[] = [
     name: "PEMBELI KAMERA",
     role: "Alur pembelian & nego",
     description:
-      "Pembeli memeriksa foto asli dan catatan kondisi, mengajukan tawaran harga lewat chat, lalu membayar aman melalui rekening bersama saat harga disepakati.",
-    transaction: "ALUR 01 · TAWAR → BAYAR AMAN",
+      "Pembeli memeriksa foto dan kondisi barang, mengajukan tawaran lewat chat, lalu melanjutkan pembayaran di checkout. Setelah terkonfirmasi, nilai penjualan langsung masuk ke saldo penjual.",
+    transaction: "ALUR 01 · TAWAR → BAYAR → SALDO PENJUAL",
   },
   {
     id: "nadia",

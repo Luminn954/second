@@ -99,7 +99,7 @@ export default function EcosystemMonolith({
           >
             <div className="stack-word">KATALOG</div>
             <div className="stack-word text-right text-[#111214]/80">CHAT NEGO</div>
-            <div className="stack-word text-[#d9432b]">REKBER</div>
+            <div className="stack-word text-[#d9432b]">PEMBAYARAN</div>
             <div className="stack-word text-right">APP PENGELOLA</div>
           </div>
         </div>
@@ -139,7 +139,7 @@ export default function EcosystemMonolith({
               >
                 <img
                   src="/images/stone-monolith.jpg"
-                  alt="Ilustrasi keamanan rekening bersama dan kurasi"
+                  alt="Ilustrasi alur pembayaran dan kurasi barang"
                   className="w-full h-full object-cover rounded-2xl opacity-90"
                   style={{
                     maskImage:

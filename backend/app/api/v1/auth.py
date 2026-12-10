@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_staff, get_current_user
@@ -11,11 +11,14 @@ from app.db.session import get_db
 from app.schemas.auth import (
     LoginRequest,
     LogoutRequest,
+    PasswordChangeRequest,
+    ProfileUpdateRequest,
     RefreshTokenRequest,
     RegisterRequest,
     StaffLoginRequest,
 )
 from app.services.auth_service import (
+    change_user_password,
     login_staff,
     login_user,
     logout_user,
@@ -23,7 +26,10 @@ from app.services.auth_service import (
     refresh_user_token,
     register_user,
     serialize_user,
+    update_user_profile,
 )
+from app.services.outbox_service import record_event
+from app.services.upload_service import process_and_store_image
 
 router = APIRouter(tags=["Authentication (User & Staff)"])
 
@@ -77,3 +83,56 @@ def api_refresh_staff(req: RefreshTokenRequest, db: Session = Depends(get_db)):
 @router.get("/admin/auth/me")
 def api_staff_me(staff: User = Depends(get_current_staff)):
     return ok(serialize_user(staff))
+
+
+@router.patch("/admin/auth/me")
+def api_staff_update_me(
+    req: ProfileUpdateRequest,
+    staff: User = Depends(get_current_staff),
+    db: Session = Depends(get_db),
+):
+    updated = update_user_profile(db, staff, req)
+    record_event(
+        db,
+        actor_id=staff.id,
+        actor_role=staff.role,
+        action="STAFF_PROFILE_UPDATED",
+        entity_type="user",
+        entity_id=staff.id,
+        detail=f"Profil staf {staff.username} diperbarui",
+        channel="staff",
+    )
+    db.commit()
+    return ok(updated)
+
+
+@router.post("/admin/auth/change-password")
+def api_staff_change_password(
+    req: PasswordChangeRequest,
+    staff: User = Depends(get_current_staff),
+    db: Session = Depends(get_db),
+):
+    return ok(change_user_password(db, staff, req))
+
+
+@router.post("/admin/uploads/avatar", status_code=201)
+async def api_staff_upload_avatar(
+    file: UploadFile = File(...),
+    staff: User = Depends(get_current_staff),
+    db: Session = Depends(get_db),
+):
+    data = await process_and_store_image(file, subfolder="avatars", actor_id=staff.id)
+    staff.avatar_url = data["url"]
+    staff.version += 1
+    record_event(
+        db,
+        actor_id=staff.id,
+        actor_role=staff.role,
+        action="STAFF_AVATAR_UPDATED",
+        entity_type="user",
+        entity_id=staff.id,
+        detail=f"Foto profil staf {staff.username} diperbarui",
+        channel="staff",
+    )
+    db.commit()
+    return ok({"url": data["url"], "staff": serialize_user(staff)})

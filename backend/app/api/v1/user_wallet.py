@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_idempotency_key
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError
 from app.core.responses import ok
-from app.db.models import AuditLog, User
+from app.db.models import User
 from app.db.session import get_db
-from app.schemas.finance import PayoutCreateRequest, WalletTopupDemoRequest
-from app.services.payout_service import get_wallet_summary, request_payout, topup_wallet_dev
+from app.schemas.finance import PayoutCreateRequest, WalletTopupDemoRequest, WalletTopupRequest
+from app.services.outbox_service import list_recent_events
+from app.services.payout_service import get_wallet_summary, request_payout, topup_wallet, topup_wallet_dev
 
 router = APIRouter(prefix="/user", tags=["User Wallet, Payouts & Sync Feed"])
 
@@ -31,6 +31,15 @@ def api_request_payout(
     return ok(request_payout(db, user, req, idempotency_key=idem_key))
 
 
+@router.post("/wallet/topup", status_code=201)
+def api_wallet_topup(
+    req: WalletTopupRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return ok(topup_wallet(db, user, req))
+
+
 @router.post("/wallet/topup-dev")
 def api_wallet_topup_dev(
     req: WalletTopupDemoRequest,
@@ -48,7 +57,7 @@ def api_user_sync_events(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    rows = db.execute(select(AuditLog).order_by(desc(AuditLog.id)).limit(limit)).scalars().all()
+    rows = list_recent_events(db, limit=limit)
     return ok(
         [
             {

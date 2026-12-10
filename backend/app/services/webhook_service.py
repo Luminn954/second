@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from hashlib import sha256
 from datetime import timedelta
 from typing import Any
 
@@ -10,10 +11,19 @@ from app.core.config import get_settings
 from app.core.errors import NotFoundError, UnauthorizedError
 from app.core.security import utcnow, verify_hmac_signature
 from app.db.base import new_id
-from app.db.models import AuditLog, Dispute, Listing, Order, User, WalletTransaction
+from app.db.models import Listing, User, WalletTransaction
 from app.schemas.webhooks import PaymentWebhookPayload, ShippingWebhookPayload
-from app.services.order_service import settle_orders_paid
-from app.services.outbox_service import record_event
+from app.services.order_service import (
+    find_order_by_tracking,
+    find_orders_by_payment_reference,
+    settle_orders_paid,
+)
+from app.services.outbox_service import has_event, record_event
+
+
+def _webhook_idempotency_key(kind: str, provider: str, event_id: str) -> str:
+    identity = f"{provider}:{event_id}".encode("utf-8")
+    return f"{kind}:{sha256(identity).hexdigest()}"
 
 
 def handle_payment_webhook(
@@ -27,21 +37,15 @@ def handle_payment_webhook(
     if not verify_hmac_signature(raw_body, signature, settings.payment_webhook_secret):
         raise UnauthorizedError("Signature webhook pembayaran tidak valid.", code="INVALID_WEBHOOK_SIGNATURE")
 
-    # Deduplicate by event_id in audit_logs
-    if db.execute(
-        select(AuditLog).where(AuditLog.action == "WEBHOOK_PAYMENT", AuditLog.entity_id == payload.event_id)
-    ).scalar_one_or_none():
+    event_key = _webhook_idempotency_key("payment", payload.provider, payload.event_id)
+    if has_event(db, "WEBHOOK_PAYMENT", payload.event_id, idempotency_key=event_key):
         return {"duplicate": True, "event_id": payload.event_id}
 
-    orders = (
-        db.execute(
-            select(Order).where(Order.payment_reference == payload.provider_reference).with_for_update()
-        )
-        .scalars()
-        .all()
-    )
+    orders = find_orders_by_payment_reference(db, payload.provider_reference, for_update=True)
     if not orders:
         raise NotFoundError("Transaksi pembayaran tidak ditemukan.", code="PAYMENT_NOT_FOUND")
+    if has_event(db, "WEBHOOK_PAYMENT", payload.event_id, idempotency_key=event_key):
+        return {"duplicate": True, "event_id": payload.event_id}
 
     buyer = db.execute(select(User).where(User.id == orders[0].buyer_id).with_for_update()).scalar_one()
     current_status = orders[0].payment_status
@@ -52,7 +56,6 @@ def handle_payment_webhook(
             settle_orders_paid(db, orders=orders, buyer=buyer, debit_buyer_wallet=False)
             outcome = "PAID_SETTLED"
         elif current_status == "EXPIRED":
-            # Late webhook after timeout -> NEVER double-sell; flag LATE_PAID_NEEDS_REFUND
             for o in orders:
                 o.stage = "LATE_PAID_REFUND"
                 o.payment_status = "LATE_PAID_NEEDS_REFUND"
@@ -96,6 +99,7 @@ def handle_payment_webhook(
         detail=f"{payload.provider_reference}: {outcome}",
         metadata={"outcome": outcome, "provider_reference": payload.provider_reference},
         channel="staff" if outcome == "LATE_PAID_NEEDS_REFUND" else None,
+        idempotency_key=event_key,
     )
     db.commit()
     return {"duplicate": False, "event_id": payload.event_id, "outcome": outcome}
@@ -112,44 +116,17 @@ def handle_shipping_webhook(
     if not verify_hmac_signature(raw_body, signature, settings.shipping_webhook_secret):
         raise UnauthorizedError("Signature webhook kurir tidak valid.", code="INVALID_WEBHOOK_SIGNATURE")
 
-    if db.execute(
-        select(AuditLog).where(AuditLog.action == "WEBHOOK_SHIPPING", AuditLog.entity_id == payload.event_id)
-    ).scalar_one_or_none():
+    event_key = _webhook_idempotency_key("shipping", payload.provider, payload.event_id)
+    if has_event(db, "WEBHOOK_SHIPPING", payload.event_id, idempotency_key=event_key):
         return {"duplicate": True, "event_id": payload.event_id}
 
     tracking = payload.tracking_number.strip().upper()
     now = utcnow()
-
-    if payload.status == "RETURN_DELIVERED":
-        dispute = db.execute(
-            select(Dispute).where(Dispute.return_tracking_number == tracking).with_for_update()
-        ).scalar_one_or_none()
-        if dispute is None:
-            raise NotFoundError("Pengiriman retur tidak ditemukan.", code="RETURN_SHIPMENT_NOT_FOUND")
-        dispute.return_status = "DELIVERED"
-        dispute.status = "RETURN_DELIVERED"
-        dispute.version += 1
-        order = db.get(Order, dispute.order_id)
-        if order:
-            order.stage = "RETURN_DELIVERED"
-            order.version += 1
-        record_event(
-            db,
-            actor_id=payload.provider,
-            actor_role="WEBHOOK",
-            action="WEBHOOK_SHIPPING",
-            entity_type="dispute",
-            entity_id=payload.event_id,
-            detail=f"Retur {tracking} tiba di penjual",
-        )
-        db.commit()
-        return {"duplicate": False, "outcome": "RETURN_DELIVERED_UPDATED"}
-
-    order = db.execute(
-        select(Order).where(Order.tracking_number == tracking).with_for_update()
-    ).scalar_one_or_none()
+    order = find_order_by_tracking(db, tracking, for_update=True)
     if order is None:
         raise NotFoundError("Nomor resi tidak ditemukan.", code="SHIPMENT_NOT_FOUND")
+    if has_event(db, "WEBHOOK_SHIPPING", payload.event_id, idempotency_key=event_key):
+        return {"duplicate": True, "event_id": payload.event_id}
 
     events = list(order.tracking_events_json or [])
     events.append(
@@ -161,7 +138,7 @@ def handle_shipping_webhook(
         }
     )
     order.tracking_events_json = events
-    if payload.status in ("PICKED_UP", "IN_TRANSIT") and order.stage == "PAID_IN_ESCROW":
+    if payload.status in ("PICKED_UP", "IN_TRANSIT") and order.stage in ("PAID", "PAID_IN_ESCROW"):
         order.stage = "SHIPPED"
         order.version += 1
     elif payload.status == "DELIVERED" and order.stage == "SHIPPED":
@@ -179,6 +156,7 @@ def handle_shipping_webhook(
         entity_id=payload.event_id,
         detail=f"{order.order_code} ({tracking}): {payload.status}",
         channel=f"user:{order.buyer_id}" if payload.status == "DELIVERED" else None,
+        idempotency_key=event_key,
     )
     db.commit()
     return {"duplicate": False, "outcome": f"SHIPPING_{payload.status}_APPLIED"}

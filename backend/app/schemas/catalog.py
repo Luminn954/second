@@ -28,7 +28,7 @@ class ListingCreateRequest(BaseModel):
     title: str = Field(..., min_length=4, max_length=180)
     category: str = Field(..., min_length=2, max_length=100, description="Category ID, slug, or name")
     condition: ConditionGrade = "Sangat Baik"
-    summary: str = Field(default="Barang bekas terkurasi siap transaksi aman via Escrow SECOND.", max_length=4000)
+    summary: str = Field(default="Barang bekas terkurasi siap dibayar lewat checkout SECOND.", max_length=4000)
     condition_notes: str = Field(default="Kondisi sesuai foto dan deskripsi.", max_length=4000)
     price: int = Field(..., ge=10_000, le=500_000_000)
     net_price: int | None = Field(default=None, ge=10_000, le=500_000_000)
@@ -73,3 +73,9 @@ class CategoryCreateRequest(BaseModel):
     attributes_schema: dict[str, Any] = Field(default_factory=dict)
     sort_order: int = 0
     is_active: bool = True
+
+
+class CategoryUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    is_active: bool | None = None
+    sort_order: int | None = None

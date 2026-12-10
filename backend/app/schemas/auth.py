@@ -77,3 +77,14 @@ class StaffCreateRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     password: str = Field(..., min_length=6, max_length=128)
     role: Literal["SUPER_ADMIN", "MODERATOR", "CS_DISPUTE", "FINANCE"]
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class SellerPermissionApplyRequest(BaseModel):
+    store_name: str = Field(default="", max_length=120)
+    reason: str = Field(default="", max_length=500)
+    city: str = Field(default="", max_length=100)

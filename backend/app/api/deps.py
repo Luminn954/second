@@ -25,6 +25,10 @@ def get_current_user(
     user = db.get(User, payload["sub"])
     if user is None or user.role != "USER":
         raise UnauthorizedError("Akun pengguna tidak ditemukan.", code="USER_NOT_FOUND")
+    if user.status == "BANNED":
+        raise ForbiddenError("Akun kamu telah diblokir oleh Admin SECOND®.", code="ACCOUNT_RESTRICTED")
+    if user.status == "SUSPENDED":
+        raise ForbiddenError("Akun kamu sedang ditangguhkan sementara oleh Admin SECOND®.", code="ACCOUNT_RESTRICTED")
     if user.status != "ACTIVE":
         raise ForbiddenError(f"Akun pengguna berstatus {user.status}.", code="ACCOUNT_RESTRICTED")
     return user

@@ -18,12 +18,12 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.responses import err, ok
 from app.core.security import decode_staff_access_token, decode_user_access_token
-from app.db.base import Base
-from app.db.models import Category, Setting
+from app.db.schema_sync import ensure_database_schema
+from app.db.models import Category
 from app.db.session import SessionLocal, engine
 from app.realtime.hub import realtime_hub
 from app.services.backup_service import create_mysql_backup
-from app.services.settings_service import DEFAULT_COURIERS
+from app.services.settings_service import migrate_settings_to_database
 
 logger = logging.getLogger(__name__)
 health_live_router = APIRouter(tags=["Health & Metadata"])
@@ -49,20 +49,10 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, Any]]:
 
 def _ensure_non_destructive_db_ready() -> None:
     """
-    Guarantees all 12 tables and essential master settings/categories exist on startup
+    Guarantees all mapped tables and essential categories exist on startup
     WITHOUT ever dropping tables, truncating rows, or overwriting existing user data.
     """
-    Base.metadata.create_all(bind=engine, checkfirst=True)
-    default_settings = {
-        "transaction_fee": (500, "Biaya layanan platform per transaksi/item (IDR)"),
-        "posting_fee": (1000, "Biaya posting iklan baru penjual (IDR)"),
-        "delivery_tax_fee": (10000, "Pajak pengiriman untuk metode DELIVERY; 0 untuk MEETUP (IDR)"),
-        "fee_cadence": ("PER_ITEM", "Basis perhitungan biaya: PER_ITEM atau PER_ORDER"),
-        "dispute_maker_checker_threshold": (2_000_000, "Ambang nominal dispute wajib dual-control (IDR)"),
-        "payout_maker_checker_threshold": (5_000_000, "Ambang nominal payout wajib dual-control (IDR)"),
-        "require_pre_moderation": (True, "Listing baru wajib melewati pre-moderation App Pengelola"),
-        "couriers": (DEFAULT_COURIERS, "Daftar kurir & tarif pengiriman"),
-    }
+    ensure_database_schema(engine)
     default_cats = [
         ("cat-elektronik", "elektronik", "Elektronik", 1),
         ("cat-fashion", "fashion", "Fashion", 2),
@@ -73,12 +63,10 @@ def _ensure_non_destructive_db_ready() -> None:
         ("cat-koleksi", "koleksi", "Koleksi", 7),
     ]
     with SessionLocal() as db:
-        for key, (val, desc) in default_settings.items():
-            if db.get(Setting, key) is None:
-                db.add(Setting(setting_key=key, setting_value_json=val, description=desc))
         for cid, slug, name, sort_idx in default_cats:
             if db.get(Category, cid) is None:
                 db.add(Category(id=cid, slug=slug, name=name, is_active=True, sort_order=sort_idx))
+        migrate_settings_to_database(db)
         db.commit()
 
 
@@ -90,9 +78,15 @@ async def lifespan(_app: FastAPI):
     if not os.getenv("PYTEST_CURRENT_TEST"):
         try:
             _ensure_non_destructive_db_ready()
-            create_mysql_backup(max_keep=20)
         except Exception as exc:
-            logger.warning("Startup non-destructive sync/backup notice: %s", exc)
+            logger.exception("Database readiness failed; backend startup is stopping.")
+            raise RuntimeError("SECOND MySQL schema is not ready; refusing database writes.") from exc
+        try:
+            backup = create_mysql_backup(max_keep=20)
+            if not backup.get("ok"):
+                logger.warning("Startup MySQL backup was skipped: %s", backup.get("reason"))
+        except Exception as exc:
+            logger.warning("Startup MySQL backup notice: %s", exc)
     yield
 
 
@@ -119,6 +113,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
+        allow_origin_regex=r"^(https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?|null)$",
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[

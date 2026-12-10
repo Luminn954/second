@@ -445,8 +445,8 @@ export default function HeroSection({
           }`}
         >
           Jual beli barang bekas layak pakai lintas kategori dengan chat nego
-          langsung, rekening bersama, serta pilihan pengiriman kurir atau
-          ketemuan.
+          langsung, pembayaran ke saldo penjual, serta pilihan pengiriman kurir
+          atau ketemuan.
         </p>
 
         <div
